@@ -28,18 +28,27 @@ All historical releases are available on **GitHub Releases** (from v4.0 onwards)
 每个版本提供两种下载：
 Each version provides two download options:
 
-- **安装包 / Installer**（`WallpaperOrganizer_vX.X_Setup.exe`）：带安装向导，可**选择安装位置**、创建桌面/开始菜单快捷方式，支持卸载。适合长期固定使用。
+- **安装包 / Installer**（`FileOrganizer_vX.X_Setup.exe`）：带安装向导，可**选择安装位置**、创建桌面/开始菜单快捷方式，支持卸载。适合长期固定使用。
   Setup wizard with **configurable install location**, desktop/Start menu shortcuts, and uninstall support. Best for permanent use.
-- **绿色版 / Portable ZIP**（`WallpaperOrganizer_vX.X_Portable.zip`）：解压即用，不写注册表、不留安装痕迹。适合 U 盘携带或临时使用。
+- **绿色版 / Portable ZIP**（`FileOrganizer_vX.X_Portable.zip`）：解压即用，不写注册表、不留安装痕迹。适合 U 盘携带或临时使用。
   Extract and run, no registry changes, no install traces. Best for USB drives or temporary use.
+
+### v5.0 下载直链 / v5.0 Direct download links
+
+| 类型 Type | 文件 File | 直链 Direct link |
+|---|---|---|
+| 安装包 Installer | `FileOrganizer_v5.0_Setup.exe`（33.9 MB） | [下载 Download](https://github.com/muxiaoyuu/wallpaper-organizer/releases/download/v5.0/FileOrganizer_v5.0_Setup.exe) |
+| 绿色版 Portable | `FileOrganizer_v5.0_Portable.zip`（32.0 MB） | [下载 Download](https://github.com/muxiaoyuu/wallpaper-organizer/releases/download/v5.0/FileOrganizer_v5.0_Portable.zip) |
+
+> 历史版本直链同理，把链接里的 `v5.0` 替换成 `v4.1` / `v4.0` 即可。Older versions follow the same pattern — replace `v5.0` in the URL with `v4.1` / `v4.0`.
 
 ### 运行环境 / System requirements
 
 - Windows 10 / 11（64 位）；**无需安装 Python**，exe 已内置解释器和全部依赖
 - Windows 10/11 (64-bit); **No Python required** — the exe bundles the interpreter and all dependencies
 - 约 40 MB 可用磁盘空间 / About 40 MB free disk space
-- 详细的逐版本中英文说明见各 Release 的 `ReleaseNotes_vX.X.md`
-- Detailed bilingual version notes are in each release's `ReleaseNotes_vX.X.md`
+- 详细的逐版本中英文说明见各 Release 页面的说明（或仓库内 `CHANGELOG.md`）
+- Detailed bilingual version notes are in each release's description (or `CHANGELOG.md` in the repo)
 
 ---
 
@@ -69,28 +78,29 @@ Each version provides two download options:
 
 ## 快速开始
 
-### 方式一：直接运行（推荐）
+### 方式一：下载 exe 直接运行（推荐）
 
-1. 下载 `dist/壁纸整理工具.exe`（或自行打包）
-2. 双击运行，无需安装 Python
-3. 首次打开自动扫描壁纸，勾选后点"开始整理"
+1. 从 [GitHub Releases](https://github.com/muxiaoyuu/wallpaper-organizer/releases) 下载 **安装包** 或 **绿色版**（见上文下载直链）
+2. 安装包：双击安装向导，选择位置并创建快捷方式；绿色版：解压即用
+3. 双击运行，无需安装 Python；首次打开自动扫描壁纸，勾选后点"开始整理"
 
 ### 方式二：源码运行
 
 ```bash
-pip install customtkinter pywinstyles lz4 pillow texture2ddecoder
+pip install customtkinter pywinstyles pystray pillow lz4 texture2ddecoder
 python wallpaper_organizer_gui.py
 ```
 
 ### 自行打包 exe
 
 ```bat
-D:\28182\two\python.exe -m PyInstaller --clean --onefile --windowed --name "壁纸整理工具" ^
+D:\28182\two\python.exe -m PyInstaller --clean --onefile --windowed --name "文件整理助手" ^
   --icon app_icon.ico --add-data "app_icon.ico;." ^
   --collect-all customtkinter --collect-all pywinstyles ^
   --hidden-import darkdetect --hidden-import lz4 --hidden-import PIL --hidden-import texture2ddecoder ^
+  --hidden-import pystray --hidden-import winreg ^
   wallpaper_organizer_gui.py
-copy /Y dist\壁纸整理工具.exe 壁纸整理工具.exe
+copy /Y dist\文件整理助手.exe 文件整理助手.exe
 ```
 
 ## 界面一览
@@ -133,9 +143,11 @@ wallpaper内的分组：[全部▾]  搜索：[____]  [全选][全不选][添加
 | --- | --- |
 | `wallpaper_organizer_gui.py` | 主程序源码 |
 | `app_icon.ico` / `app_icon.png` | 软件图标 |
-| `使用说明.md` | 详细使用文档 |
-| `壁纸整理工具.exe` | 可直接运行的 exe（31 MB） |
-| `wallpaper_organizer_settings.json` | 路径自动识别结果缓存（运行时生成） |
+| `壁纸整理工具-使用说明.md` | 详细使用文档 |
+| `CHANGELOG.md` | 版本演进记录（中英文） |
+| `wallpaper_organizer_settings.json` | 设置与路径缓存（运行时生成，已 gitignore） |
+
+> 打包产物（exe / 安装包 / 绿色版 zip）统一发布在 [GitHub Releases](https://github.com/muxiaoyuu/wallpaper-organizer/releases)，不放入源码仓库，保持仓库轻量。
 
 ## 版本历史
 
