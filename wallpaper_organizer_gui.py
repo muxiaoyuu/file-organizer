@@ -42,7 +42,7 @@ except ImportError:
 
 # 版本号：大改升主版本(1.0→2.0)，小改升次版本(2.1→2.2)
 VERSION_MAJOR = 4
-VERSION_MINOR = 0
+VERSION_MINOR = 1
 VERSION = f"{VERSION_MAJOR}.{VERSION_MINOR}"
 APP_TITLE = f"壁纸整理工具（wallpaper）  v{VERSION}"
 IMG_EXT = {'.jpg', '.jpeg', '.png', '.bmp', '.gif', '.webp', '.tif', '.tiff'}
@@ -1062,8 +1062,78 @@ class App:
             pass
 
         self._build_ui()
+        # 点X隐藏到托盘（不退出），托盘菜单可退出
+        self.tray = None
+        self.root.protocol("WM_DELETE_WINDOW", self._hide_to_tray)
         # 启动后自动扫描一次，打开即可看到壁纸列表
         self.root.after(300, self._scan)
+
+    # ---------- 后台驻留 / 托盘 ----------
+    def _hide_to_tray(self):
+        """点关闭按钮：隐藏窗口，程序继续在后台（托盘）运行。"""
+        if self.tray is None:
+            try:
+                self.tray = TrayController(self)
+            except Exception:
+                pass
+        self.root.withdraw()
+        self._log("已最小化到系统托盘，右键托盘图标可显示/退出")
+
+    def _restore_window(self):
+        """托盘「显示窗口」：恢复并显示主窗口。"""
+        try:
+            self.root.deiconify()
+            self.root.lift()
+            self.root.focus_force()
+        except Exception:
+            pass
+
+    def _real_quit(self):
+        """托盘「退出」：真正关闭程序。"""
+        try:
+            if self.tray:
+                self.tray.stop()
+        except Exception:
+            pass
+        try:
+            self.root.destroy()
+        except Exception:
+            pass
+
+    def _context_menu_settings(self):
+        """右键菜单设置弹窗：注册/卸载 Windows 资源管理器右键菜单。"""
+        import tkinter.messagebox as mb
+        win = ctk.CTkToplevel(self.root)
+        win.title("右键菜单设置")
+        win.geometry("500x300")
+        win.resizable(False, False)
+        win.transient(self.root)
+        win.update_idletasks()
+        x = self.root.winfo_x() + (self.root.winfo_width() - 500) // 2
+        y = self.root.winfo_y() + (self.root.winfo_height() - 300) // 2
+        win.geometry(f"+{max(x,0)}+{max(y,0)}")
+        ctk.CTkLabel(win, text="Windows 资源管理器右键菜单",
+                     font=ctk.CTkFont(size=16, weight="bold")).pack(anchor='w', padx=24, pady=(18, 8))
+        info = ("注册后，在资源管理器里选中 2 个及以上文件夹右键，\n"
+                "会出现「融合文件夹」「批量重命名」两个菜单项，\n"
+                "功能与本软件一致。程序可点 X 隐藏到托盘后台运行。\n"
+                "（注册到当前用户，无需管理员权限）")
+        ctk.CTkLabel(win, text=info, font=ctk.CTkFont(size=12),
+                     justify='left').pack(anchor='w', padx=24, pady=(0, 12))
+        def do_install():
+            ok, msg = install_context_menu()
+            mb.showinfo("注册右键菜单", msg, parent=win)
+        def do_uninstall():
+            ok, msg = uninstall_context_menu()
+            mb.showinfo("卸载右键菜单", msg, parent=win)
+        bf = ctk.CTkFrame(win, fg_color="transparent")
+        bf.pack(fill='x', padx=24, pady=(10, 0))
+        ctk.CTkButton(bf, text="注册右键菜单", width=130, height=34,
+                      command=do_install).pack(side='left', padx=(0, 10))
+        ctk.CTkButton(bf, text="卸载右键菜单", width=130, height=34,
+                      fg_color="transparent", command=do_uninstall).pack(side='left')
+        ctk.CTkButton(win, text="关闭", width=80, height=30,
+                      command=win.destroy).pack(side='bottom', pady=16)
 
     # ---------- UI 构建 ----------
     def _build_ui(self):
@@ -1097,6 +1167,9 @@ class App:
                               command=lambda n=name: self._switch_tab(n))
             b.pack(side='left', padx=2)
             self.tab_buttons[name] = b
+        ctk.CTkButton(header, text="右键菜单", width=86, height=28,
+                      font=ctk.CTkFont(size=12), command=self._context_menu_settings
+                      ).pack(side='right', padx=6)
         self.theme_btn = ctk.CTkButton(header, text="☀ 浅色", width=72, height=28,
                                        font=ctk.CTkFont(size=12), command=self._toggle_theme)
         self.theme_btn.pack(side='right', padx=14)
@@ -2188,7 +2261,251 @@ def resource_path(rel):
     return os.path.join(base, rel)
 
 
+# ==================== 系统托盘 / 后台驻留 ====================
+
+def _make_tray_image():
+    """生成托盘图标（用自带 app_icon.ico，回退画一个简单图标）。"""
+    from PIL import Image, ImageDraw
+    ico = resource_path('app_icon.ico')
+    if os.path.isfile(ico):
+        try:
+            return Image.open(ico)
+        except Exception:
+            pass
+    img = Image.new('RGB', (64, 64), '#3a7ebf')
+    d = ImageDraw.Draw(img)
+    d.rectangle([14, 18, 50, 46], fill='#ffffff')
+    d.rectangle([18, 22, 46, 42], fill='#3a7ebf')
+    return img
+
+
+class TrayController:
+    """系统托盘控制器：点X隐藏窗口，托盘菜单显示/退出。"""
+
+    def __init__(self, app):
+        self.app = app
+        self.icon = None
+        self._build()
+
+    def _build(self):
+        try:
+            import pystray
+            from pystray import MenuItem
+            menu = pystray.Menu(
+                MenuItem('显示窗口', lambda icon, item: self.show(), default=True),
+                MenuItem('退出程序', lambda icon, item: self.quit()),
+            )
+            self.icon = pystray.Icon('wallpaper_organizer', _make_tray_image(),
+                                     '壁纸整理工具', menu)
+            import threading
+            threading.Thread(target=self.icon.run, daemon=True).start()
+        except Exception as e:
+            self.app._log(f"托盘启动失败：{e}")
+
+    def show(self):
+        try:
+            self.app.root.after(0, self.app._restore_window)
+        except Exception:
+            pass
+
+    def quit(self):
+        try:
+            self.app.root.after(0, self.app._real_quit)
+        except Exception:
+            pass
+
+    def stop(self):
+        try:
+            if self.icon:
+                self.icon.stop()
+        except Exception:
+            pass
+
+
+# ==================== Windows 右键菜单（注册表）====================
+
+MENU_KEY_FUSE = 'WallpaperOrganizer_Fuse'
+MENU_KEY_RENAME = 'WallpaperOrganizer_Rename'
+
+
+def _exe_path():
+    """当前 exe 路径（打包后是 exe 自身，源码模式是 pythonw + 脚本）。"""
+    if getattr(sys, 'frozen', False):
+        return f'"{sys.executable}"'
+    # 源码模式：pythonw.exe 脚本路径
+    return f'"{sys.executable}" "{os.path.abspath(__file__)}"'
+
+
+def _dir_shell_key():
+    r"""HKCU\Software\Classes\Directory\shell（无需管理员权限，多选文件夹传参）。"""
+    import winreg
+    return winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                          r'Software\Classes\Directory\shell', 0, winreg.KEY_WRITE)
+
+
+def install_context_menu():
+    """注册右键菜单：选中2个及以上文件夹时显示融合/批量改名。返回 (ok, msg)。"""
+    if os.name != 'nt':
+        return False, '仅支持 Windows'
+    try:
+        import winreg
+        exe = _exe_path()
+        root = _dir_shell_key()
+        # 融合
+        for key_name, label, flag in [
+            (MENU_KEY_FUSE, '融合文件夹（壁纸整理工具）', '--fuse'),
+            (MENU_KEY_RENAME, '批量重命名（壁纸整理工具）', '--rename'),
+        ]:
+            k = winreg.CreateKey(root, key_name)
+            winreg.SetValueEx(k, '', 0, winreg.REG_SZ, label)
+            winreg.SetValueEx(k, 'Icon', 0, winreg.REG_SZ,
+                              sys.executable if getattr(sys, 'frozen', False) else '')
+            # MultiSelectModel=Player：多选时把每个路径都传给命令
+            winreg.SetValueEx(k, 'MultiSelectModel', 0, winreg.REG_SZ, 'Player')
+            ck = winreg.CreateKey(k, 'command')
+            # %* 展开所有选中的文件夹路径（每个自动加引号）
+            winreg.SetValueEx(ck, '', 0, winreg.REG_SZ, f'{exe} {flag} %*')
+            winreg.CloseKey(ck)
+            winreg.CloseKey(k)
+        winreg.CloseKey(root)
+        return True, '右键菜单已注册：选中文件夹右键即可看到「融合文件夹」「批量重命名」'
+    except Exception as e:
+        return False, f'注册失败：{e}'
+
+
+def uninstall_context_menu():
+    """卸载右键菜单。返回 (ok, msg)。"""
+    if os.name != 'nt':
+        return False, '仅支持 Windows'
+    try:
+        import winreg
+        root = _dir_shell_key()
+        for key_name in (MENU_KEY_FUSE, MENU_KEY_RENAME):
+            try:
+                winreg.DeleteKey(root, key_name + r'\command')
+            except FileNotFoundError:
+                pass
+            try:
+                winreg.DeleteKey(root, key_name)
+            except FileNotFoundError:
+                pass
+        winreg.CloseKey(root)
+        return True, '右键菜单已卸载'
+    except Exception as e:
+        return False, f'卸载失败：{e}'
+
+
+def _parse_paths(args):
+    """解析命令行传入的文件夹路径，过滤不存在/非目录的。"""
+    folders = []
+    for p in args:
+        p = p.strip().strip('"')
+        if os.path.isdir(p):
+            folders.append(p)
+    return folders
+
+
+def _cli_result(title, lines):
+    """命令行操作结果：弹一个简单 Tk 窗口显示（无控制台时也能看到）。"""
+    try:
+        import tkinter.messagebox as mb
+        mb.showinfo(title, '\n'.join(lines))
+    except Exception:
+        print('\n'.join(lines))
+
+
+def run_cli_fuse(paths):
+    """右键「融合文件夹」：与软件内融合功能一致（按内容去重、001编号、可删除原文件夹）。"""
+    folders = _parse_paths(paths)
+    if len(folders) < 2:
+        _cli_result('融合文件夹', ['请至少选择 2 个文件夹。'])
+        return
+    dest = os.path.dirname(os.path.abspath(folders[0]))
+    items = [{'name': os.path.basename(p), 'path': p} for p in folders]
+    try:
+        prepared = unique_images(items)
+        all_files, unique, _ = prepared
+        base = os.path.basename(folders[0])
+        out, orig, uniq, dup, deleted = fuse_folders(
+            items, dest, base, progress=None, delete_original=False,
+            do_rename=True, custom_name='', prepared=prepared)
+        _cli_result('融合完成', [
+            f'输出：{out}',
+            f'原始 {orig} 张 → 去重后 {uniq} 张（重复 {dup} 张）',
+            '图片已按顺序编号 001、002…',
+            '（为安全起见，右键融合不删除原文件夹，请确认后手动删除）',
+        ])
+    except Exception as e:
+        _cli_result('融合失败', [str(e)])
+
+
+def run_cli_rename(paths):
+    """右键「批量重命名」：弹窗输入规则，与软件内批量改名一致。"""
+    folders = _parse_paths(paths)
+    if len(folders) < 2:
+        _cli_result('批量重命名', ['请至少选择 2 个文件夹。'])
+        return
+    # 用简单 Tk 弹窗收集改名规则（与软件内一致的 mode + value）
+    import tkinter as tk
+    from tkinter import simpledialog
+    root = tk.Tk()
+    root.withdraw()
+    rule = simpledialog.askstring(
+        '批量重命名',
+        f'已选 {len(folders)} 个文件夹。\n输入改名规则（同软件内）：\n'
+        '  删编号：No-123\n  删文字：Kokuhui-\n  加前缀：新建-\n  加后缀：-完成\n'
+        '  删前N字/删后N字：直接输入数字（在下方模式选择）',
+        parent=root)
+    root.destroy()
+    if not rule:
+        return
+    # 默认按"删文字"处理（最常见）；以 No-数字 形式按删编号处理
+    mode = '删文字'
+    if re.match(r'^no-?\d+$', rule, re.I):
+        mode = '删编号字段'
+    done = skipped = 0
+    for p in folders:
+        name = os.path.basename(p)
+        if mode == '删编号字段':
+            pattern = re.sub(r'\d+', lambda m: r'\\d+', re.escape(rule))
+            new_name = re.sub(r'-{2,}', '-', re.sub(pattern, '', name, flags=re.I)).strip('-')
+        else:
+            new_name = name.replace(rule, '')
+        if not new_name or new_name == name:
+            skipped += 1
+            continue
+        target = os.path.join(os.path.dirname(p), new_name)
+        if os.path.exists(target):
+            skipped += 1
+            continue
+        try:
+            os.rename(p, target)
+            done += 1
+        except Exception:
+            skipped += 1
+    _cli_result('批量重命名完成', [
+        f'成功 {done} 个，跳过 {skipped} 个',
+        f'规则：{mode} = {rule}',
+    ])
+
+
 def main():
+    # 命令行分发：右键菜单调用 / 菜单注册卸载（单 exe 多身份）
+    argv = sys.argv[1:]
+    if argv and argv[0] in ('--fuse', '--rename', '--install-menu', '--uninstall-menu'):
+        cmd = argv[0]
+        if cmd == '--install-menu':
+            ok, msg = install_context_menu()
+            _cli_result('注册右键菜单', [msg])
+        elif cmd == '--uninstall-menu':
+            ok, msg = uninstall_context_menu()
+            _cli_result('卸载右键菜单', [msg])
+        elif cmd == '--fuse':
+            run_cli_fuse(argv[1:])
+        elif cmd == '--rename':
+            run_cli_rename(argv[1:])
+        return
+
     ctk.set_appearance_mode("dark")
     ctk.set_default_color_theme("blue")
     root = ctk.CTk()
