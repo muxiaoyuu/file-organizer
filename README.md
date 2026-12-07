@@ -6,6 +6,40 @@
 
 ---
 
+## 版本下载 / Downloads
+
+所有历史版本均可在 **GitHub Releases** 下载（从 v4.0 起）：
+All historical releases are available on **GitHub Releases** (from v4.0 onwards):
+
+👉 **https://github.com/muxiaoyuu/wallpaper-organizer/releases**
+
+### 各版本 / Available versions
+
+| 版本 | 主要提升 | 下载 |
+|---|---|---|
+| **v4.1**（最新） | 后台驻留到系统托盘 + Windows 右键菜单融合/批量重命名 | [Release 页面](https://github.com/muxiaoyuu/wallpaper-organizer/releases/tag/v4.1) |
+| **v4.0** | 列表改虚拟滚动，499 壁纸刷新 0.02 秒，控件恒定约 20 个 | [Release 页面](https://github.com/muxiaoyuu/wallpaper-organizer/releases/tag/v4.0) |
+
+### 两种安装包 / Two package types
+
+每个版本提供两种下载：
+Each version provides two download options:
+
+- **安装包 / Installer**（`WallpaperOrganizer_vX.X_Setup.exe`）：带安装向导，可**选择安装位置**、创建桌面/开始菜单快捷方式，支持卸载。适合长期固定使用。
+  Setup wizard with **configurable install location**, desktop/Start menu shortcuts, and uninstall support. Best for permanent use.
+- **绿色版 / Portable ZIP**（`WallpaperOrganizer_vX.X_Portable.zip`）：解压即用，不写注册表、不留安装痕迹。适合 U 盘携带或临时使用。
+  Extract and run, no registry changes, no install traces. Best for USB drives or temporary use.
+
+### 运行环境 / System requirements
+
+- Windows 10 / 11（64 位）；**无需安装 Python**，exe 已内置解释器和全部依赖
+- Windows 10/11 (64-bit); **No Python required** — the exe bundles the interpreter and all dependencies
+- 约 40 MB 可用磁盘空间 / About 40 MB free disk space
+- 详细的逐版本中英文说明见各 Release 的 `ReleaseNotes_vX.X.md`
+- Detailed bilingual version notes are in each release's `ReleaseNotes_vX.X.md`
+
+---
+
 ## 功能特性
 
 - **壁纸批量整理**：扫描 Wallpaper Engine 壁纸目录，勾选多选，按规则改名并移动到目标目录
