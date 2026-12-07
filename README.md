@@ -1,8 +1,8 @@
 # 文件整理助手（wallpaper） / File Organizer (wallpaper)
 
-一个面向 Wallpaper Engine 壁纸库的桌面 GUI 工具：**批量整理壁纸文件夹 + 从 `.pkg` 场景包提取图片 + 全文件类型融合去重**。深色现代界面，支持浅色切换、中英文、播放列表分组、路径自动识别、后台驻留、Windows 右键菜单。
+一个面向 Wallpaper Engine 壁纸库的桌面 GUI 工具：**批量整理壁纸文件夹 + 从 `.pkg` 场景包提取图片 + 全文件类型融合去重**。深色现代界面，支持浅色切换、中英文、播放列表分组、路径自动识别、Windows 右键菜单。
 
-A desktop GUI tool for Wallpaper Engine: batch organize wallpapers, extract images from `.pkg`, and merge/dedupe all common file types. Dark modern UI with theme switch, bilingual support, background tray mode, and Windows context menu integration.
+A desktop GUI tool for Wallpaper Engine: batch organize wallpapers, extract images from `.pkg`, and merge/dedupe all common file types. Dark modern UI with theme switch, bilingual support, and Windows context menu integration.
 
 > 版本：v5.0　|　平台：Windows　|　Python 3.14（exe 已内置，无需配置）
 
@@ -13,34 +13,59 @@ A desktop GUI tool for Wallpaper Engine: batch organize wallpapers, extract imag
 所有历史版本均可在 **GitHub Releases** 下载（从 v4.0 起）：
 All historical releases are available on **GitHub Releases** (from v4.0 onwards):
 
-👉 **https://github.com/muxiaoyuu/wallpaper-organizer/releases**
+👉 **https://github.com/muxiaoyuu/file-organizer/releases**
 
 ### 各版本 / Available versions
 
 | 版本 | 主要提升 | 下载 |
 |---|---|---|
-| **v5.0**（最新） | 更名文件整理助手；设置面板（后台/中英文/文件类型）；全类型融合去重、大文件采样；修复右键菜单 | [Release 页面](https://github.com/muxiaoyuu/wallpaper-organizer/releases/tag/v5.0) |
-| **v4.1** | 后台驻留到系统托盘 + Windows 右键菜单融合/批量重命名 | [Release 页面](https://github.com/muxiaoyuu/wallpaper-organizer/releases/tag/v4.1) |
-| **v4.0** | 列表改虚拟滚动，499 壁纸刷新 0.02 秒，控件恒定约 20 个 | [Release 页面](https://github.com/muxiaoyuu/wallpaper-organizer/releases/tag/v4.0) |
+| **v5.0**（最新） | 更名文件整理助手；设置面板（中英文/文件类型）；全类型融合去重、大文件采样；修复右键菜单 | [Release 页面](https://github.com/muxiaoyuu/file-organizer/releases/tag/v5.0) |
+| **v4.1** | Windows 右键菜单融合/批量重命名 | [Release 页面](https://github.com/muxiaoyuu/file-organizer/releases/tag/v4.1) |
+| **v4.0** | 列表改虚拟滚动，499 壁纸刷新 0.02 秒，控件恒定约 20 个 | [Release 页面](https://github.com/muxiaoyuu/file-organizer/releases/tag/v4.0) |
 
-### 两种安装包 / Two package types
+### 四种下载方式 / Four download methods
 
-每个版本提供两种下载：
-Each version provides two download options:
+每个版本都提供以下四种获取方式（国内网络建议优先用「方式四」加速镜像）：
+Each version offers the following four ways to download (users in mainland China may prefer Method 4, the accelerator mirror):
 
-- **安装包 / Installer**（`FileOrganizer_vX.X_Setup.exe`）：带安装向导，可**选择安装位置**、创建桌面/开始菜单快捷方式，支持卸载。适合长期固定使用。
-  Setup wizard with **configurable install location**, desktop/Start menu shortcuts, and uninstall support. Best for permanent use.
-- **绿色版 / Portable ZIP**（`FileOrganizer_vX.X_Portable.zip`）：解压即用，不写注册表、不留安装痕迹。适合 U 盘携带或临时使用。
-  Extract and run, no registry changes, no install traces. Best for USB drives or temporary use.
-
-### v5.0 下载直链 / v5.0 Direct download links
+#### 方式一：GitHub Releases 直链 / Direct link
 
 | 类型 Type | 文件 File | 直链 Direct link |
 |---|---|---|
-| 安装包 Installer | `FileOrganizer_v5.0_Setup.exe`（33.9 MB） | [下载 Download](https://github.com/muxiaoyuu/wallpaper-organizer/releases/download/v5.0/FileOrganizer_v5.0_Setup.exe) |
-| 绿色版 Portable | `FileOrganizer_v5.0_Portable.zip`（32.0 MB） | [下载 Download](https://github.com/muxiaoyuu/wallpaper-organizer/releases/download/v5.0/FileOrganizer_v5.0_Portable.zip) |
+| 安装包 Installer | `FileOrganizer_v5.0_Setup.exe`（33.9 MB） | [下载 Download](https://github.com/muxiaoyuu/file-organizer/releases/download/v5.0/FileOrganizer_v5.0_Setup.exe) |
+| 绿色版 Portable | `FileOrganizer_v5.0_Portable.zip`（32.0 MB） | [下载 Download](https://github.com/muxiaoyuu/file-organizer/releases/download/v5.0/FileOrganizer_v5.0_Portable.zip) |
 
 > 历史版本直链同理，把链接里的 `v5.0` 替换成 `v4.1` / `v4.0` 即可。Older versions follow the same pattern — replace `v5.0` in the URL with `v4.1` / `v4.0`.
+
+#### 方式二：安装包 exe / Installer
+
+**安装包 / Installer**（`FileOrganizer_vX.X_Setup.exe`）：带安装向导，可**选择安装位置**、创建桌面/开始菜单快捷方式，支持卸载。适合长期固定使用。
+Setup wizard with **configurable install location**, desktop/Start menu shortcuts, and uninstall support. Best for permanent use.
+
+👉 在 [Releases 页面](https://github.com/muxiaoyuu/file-organizer/releases) 下载 `FileOrganizer_vX.X_Setup.exe`。
+
+#### 方式三：绿色版 zip / Portable ZIP
+
+**绿色版 / Portable ZIP**（`FileOrganizer_vX.X_Portable.zip`）：解压即用，不写注册表、不留安装痕迹。适合 U 盘携带或临时使用。
+Extract and run, no registry changes, no install traces. Best for USB drives or temporary use.
+
+👉 在 [Releases 页面](https://github.com/muxiaoyuu/file-organizer/releases) 下载 `FileOrganizer_vX.X_Portable.zip`。
+
+#### 方式四：国内加速镜像 / Accelerator mirror（国内推荐）
+
+GitHub 直连下载慢或失败时，把任意 Release 直链前缀换成以下任一加速镜像即可（实测可用）：
+If GitHub direct download is slow or failing, prepend any of the following mirrors to the direct link (verified working):
+
+- `https://ghfast.top/` + 原链接
+- `https://gh-proxy.com/` + 原链接
+- `https://ghproxy.net/` + 原链接
+
+**示例 / Example**（v5.0 绿色版，经 ghfast.top 加速）：
+```
+https://ghfast.top/https://github.com/muxiaoyuu/file-organizer/releases/download/v5.0/FileOrganizer_v5.0_Portable.zip
+```
+
+> 用法就是把完整的 GitHub 链接拼接在镜像域名后面，链接本身不用改。第一个镜像失效时换下一个即可。用法：把完整的 GitHub 链接拼接在镜像域名后面，链接本身不用改。第一个镜像失效时换下一个即可。
 
 ### 运行环境 / System requirements
 
@@ -62,10 +87,9 @@ Each version provides two download options:
 - **路径自动识别**：从注册表自动定位 Steam 安装目录，推导壁纸目录和配置文件，结果缓存，失效时自动重新识别
 - **现代界面**：CustomTkinter 深色主题 + pywinstyles 标题栏，浅色/深色一键切换，Word 式顶部标签栏
 - **安全选择**：默认全部不选；全选/全不选只作用于当前搜索结果；整理前弹窗确认份数，避免误操作
-- **后台驻留**：点 X 隐藏到系统托盘，程序继续后台运行；托盘右键显示窗口/退出
 - **Windows 右键菜单**：资源管理器选中 2 个以上文件夹右键可「融合文件夹」「批量重命名」，功能与软件内一致（**打开软件默认自动注册**，可在「设置」里勾选开关或手动卸载，无需管理员权限）
 - **Win11 一级菜单折叠显示（Bandizip 式）**：随包附带「右键菜单组件」，运行一次 `右键菜单组件/install_menu.ps1`（管理员），右键文件夹即在 Win11 新菜单**顶层**显示「文件整理助手（wallpaper）」→ 展开「批量重命名」「文件夹融合去重」，**常驻显示**无需点「显示更多选项」；用 `uninstall_menu.ps1`（管理员）卸载（组件会导入自签证书+安装 MSIX 包，需管理员权限）
-- **设置面板**（v5.0）：主题按钮右侧「设置」可配置后台驻留、右键菜单开关、中英文切换、融合/去重支持的文件类型（9 大类）
+- **设置面板**（v5.0）：主题按钮右侧「设置」可配置右键菜单开关、中英文切换、融合/去重支持的文件类型（9 大类）
 - **全文件类型融合**（v5.0）：图片/动图/视频/音乐/文档/表格/演示/代码/压缩包均可融合去重，编号保留原扩展名
 - **大文件采样去重**（v5.0）：10GB 以上文件用「大小+开头+中段+末尾」指纹，秒级去重不爆内存
 - **整理前/整理后页面**：整理前列表标记"已整理"；整理后页可扫描目标目录的文件夹
@@ -80,14 +104,14 @@ Each version provides two download options:
 
 ### 方式一：下载 exe 直接运行（推荐）
 
-1. 从 [GitHub Releases](https://github.com/muxiaoyuu/wallpaper-organizer/releases) 下载 **安装包** 或 **绿色版**（见上文下载直链）
+1. 从 [GitHub Releases](https://github.com/muxiaoyuu/file-organizer/releases) 下载 **安装包** 或 **绿色版**（见上文下载直链）
 2. 安装包：双击安装向导，选择位置并创建快捷方式；绿色版：解压即用
 3. 双击运行，无需安装 Python；首次打开自动扫描壁纸，勾选后点"开始整理"
 
 ### 方式二：源码运行
 
 ```bash
-pip install customtkinter pywinstyles pystray pillow lz4 texture2ddecoder
+pip install customtkinter pywinstyles pillow lz4 texture2ddecoder
 python wallpaper_organizer_gui.py
 ```
 
@@ -98,7 +122,7 @@ D:\28182\two\python.exe -m PyInstaller --clean --onefile --windowed --name "文�
   --icon app_icon.ico --add-data "app_icon.ico;." ^
   --collect-all customtkinter --collect-all pywinstyles ^
   --hidden-import darkdetect --hidden-import lz4 --hidden-import PIL --hidden-import texture2ddecoder ^
-  --hidden-import pystray --hidden-import winreg ^
+  --hidden-import winreg ^
   wallpaper_organizer_gui.py
 copy /Y dist\文件整理助手.exe 文件整理助手.exe
 ```
@@ -147,12 +171,12 @@ wallpaper内的分组：[全部▾]  搜索：[____]  [全选][全不选][添加
 | `CHANGELOG.md` | 版本演进记录（中英文） |
 | `wallpaper_organizer_settings.json` | 设置与路径缓存（运行时生成，已 gitignore） |
 
-> 打包产物（exe / 安装包 / 绿色版 zip）统一发布在 [GitHub Releases](https://github.com/muxiaoyuu/wallpaper-organizer/releases)，不放入源码仓库，保持仓库轻量。
+> 打包产物（exe / 安装包 / 绿色版 zip）统一发布在 [GitHub Releases](https://github.com/muxiaoyuu/file-organizer/releases)，不放入源码仓库，保持仓库轻量。
 
 ## 版本历史
 
-- **v5.0** — 更名文件整理助手；设置面板(后台/中英文/文件类型)；全类型融合去重+大文件采样；修复右键菜单
-- **v4.1** — 点X隐藏到托盘后台驻留；Windows右键菜单融合/批量重命名（单exe多身份）
+- **v5.0** — 更名文件整理助手；设置面板(中英文/文件类型)；全类型融合去重+大文件采样；修复右键菜单
+- **v4.1** — Windows右键菜单融合/批量重命名（单exe多身份）
 - **v4.0** — 整理前页改虚拟滚动（VirtualList），控件数恒定约20个，499壁纸刷新0.02秒
 - **v3.17** — 按钮"序号重排"、hover 变色、搜索标签去冒号、主题切换提速
 - **v3.16** — 重命名/改名/融合/重排后不自动刷新，改手动点『刷新列表』，减少卡顿
