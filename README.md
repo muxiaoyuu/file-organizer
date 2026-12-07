@@ -10,8 +10,8 @@ A desktop GUI tool for Wallpaper Engine: batch organize wallpapers, extract imag
 
 ## 版本下载 / Downloads
 
-所有历史版本均可在 **GitHub Releases** 下载（从 v4.0 起）：
-All historical releases are available on **GitHub Releases** (from v4.0 onwards):
+当前提供两个版本，均可在 **GitHub Releases** 下载：
+Two versions are available on **GitHub Releases**:
 
 👉 **https://github.com/muxiaoyuu/file-organizer/releases**
 
@@ -21,7 +21,6 @@ All historical releases are available on **GitHub Releases** (from v4.0 onwards)
 |---|---|---|
 | **v5.0**（最新） | 更名文件整理助手；设置面板（中英文/文件类型）；全类型融合去重、大文件采样；修复右键菜单 | [Release 页面](https://github.com/muxiaoyuu/file-organizer/releases/tag/v5.0) |
 | **v4.1** | Windows 右键菜单融合/批量重命名 | [Release 页面](https://github.com/muxiaoyuu/file-organizer/releases/tag/v4.1) |
-| **v4.0** | 列表改虚拟滚动，499 壁纸刷新 0.02 秒，控件恒定约 20 个 | [Release 页面](https://github.com/muxiaoyuu/file-organizer/releases/tag/v4.0) |
 
 ### 四种下载方式 / Four download methods
 
@@ -35,7 +34,7 @@ Each version offers the following four ways to download (users in mainland China
 | 安装包 Installer | `FileOrganizer_v5.0_Setup.exe`（33.9 MB） | [下载 Download](https://github.com/muxiaoyuu/file-organizer/releases/download/v5.0/FileOrganizer_v5.0_Setup.exe) |
 | 绿色版 Portable | `FileOrganizer_v5.0_Portable.zip`（32.0 MB） | [下载 Download](https://github.com/muxiaoyuu/file-organizer/releases/download/v5.0/FileOrganizer_v5.0_Portable.zip) |
 
-> 历史版本直链同理，把链接里的 `v5.0` 替换成 `v4.1` / `v4.0` 即可。Older versions follow the same pattern — replace `v5.0` in the URL with `v4.1` / `v4.0`.
+> 另一个版本直链同理，把链接里的 `v5.0` 替换成 `v4.1` 即可。For the other version, replace `v5.0` in the URL with `v4.1`.
 
 #### 方式二：安装包 exe / Installer
 
@@ -43,6 +42,8 @@ Each version offers the following four ways to download (users in mainland China
 Setup wizard with **configurable install location**, desktop/Start menu shortcuts, and uninstall support. Best for permanent use.
 
 👉 在 [Releases 页面](https://github.com/muxiaoyuu/file-organizer/releases) 下载 `FileOrganizer_vX.X_Setup.exe`。
+
+**关于卸载 / About uninstalling**：安装包基于 Inno Setup，卸载程序 `unins000.exe` 在**安装时自动生成**并写入安装目录（开始菜单 / Windows 设置 → 应用 → 安装的应用 中可直接卸载），因此不单独提供"卸载包"。绿色版解压即用，删除所在文件夹即完成卸载。Right-click menu entries can be removed with `ContextMenu/uninstall_menu.ps1` (run as admin).
 
 #### 方式三：绿色版 zip / Portable ZIP
 
@@ -112,19 +113,24 @@ https://gh-proxy.com/https://github.com/muxiaoyuu/file-organizer/releases/downlo
 
 ```bash
 pip install customtkinter pywinstyles pillow lz4 texture2ddecoder
-python wallpaper_organizer_gui.py
+# v5.0
+python file-organizer-v5.0/frontend/wallpaper_organizer_gui.py
+# v4.1
+python file-organizer-v4.1/frontend/wallpaper_organizer_gui.py
 ```
 
 ### 自行打包 exe
 
+在对应版本目录内执行（以 v5.0 为例）：
+
 ```bat
+cd file-organizer-v5.0
 D:\28182\two\python.exe -m PyInstaller --clean --onefile --windowed --name "文件整理助手" ^
-  --icon app_icon.ico --add-data "app_icon.ico;." ^
+  --icon frontend\app_icon.ico --add-data "frontend\app_icon.ico;." ^
   --collect-all customtkinter --collect-all pywinstyles ^
   --hidden-import darkdetect --hidden-import lz4 --hidden-import PIL --hidden-import texture2ddecoder ^
   --hidden-import winreg ^
-  wallpaper_organizer_gui.py
-copy /Y dist\文件整理助手.exe 文件整理助手.exe
+  frontend\wallpaper_organizer_gui.py
 ```
 
 ## 界面一览
@@ -163,11 +169,12 @@ wallpaper内的分组：[全部▾]  搜索：[____]  [全选][全不选][添加
 
 ## 文件说明
 
-| 文件 | 用途 |
+| 路径 | 用途 |
 | --- | --- |
-| `wallpaper_organizer_gui.py` | 主程序源码 |
-| `app_icon.ico` / `app_icon.png` | 软件图标 |
-| `壁纸整理工具-使用说明.md` | 详细使用文档 |
+| `file-organizer-v4.1/` | v4.1 壁纸整理工具（源码 + exe + 右键菜单组件 + 安装包脚本 + 说明） |
+| `file-organizer-v5.0/` | v5.0 文件整理助手（源码 + exe + 右键菜单组件 + 安装包脚本 + 说明） |
+| `file-organizer-vX.X/frontend/wallpaper_organizer_gui.py` | 对应版本的主程序源码 |
+| `file-organizer-vX.X/frontend/app_icon.ico` | 软件图标 |
 | `CHANGELOG.md` | 版本演进记录（中英文） |
 | `wallpaper_organizer_settings.json` | 设置与路径缓存（运行时生成，已 gitignore） |
 
@@ -177,32 +184,6 @@ wallpaper内的分组：[全部▾]  搜索：[____]  [全选][全不选][添加
 
 - **v5.0** — 更名文件整理助手；设置面板(中英文/文件类型)；全类型融合去重+大文件采样；修复右键菜单
 - **v4.1** — Windows右键菜单融合/批量重命名（单exe多身份）
-- **v4.0** — 整理前页改虚拟滚动（VirtualList），控件数恒定约20个，499壁纸刷新0.02秒
-- **v3.17** — 按钮"序号重排"、hover 变色、搜索标签去冒号、主题切换提速
-- **v3.16** — 重命名/改名/融合/重排后不自动刷新，改手动点『刷新列表』，减少卡顿
-- **v3.15** — 整理后按 Windows 名称排序(中文拼音)+升降序切换；重命名/改名/融合/重排加百分比进度弹窗
-- **v3.14** — 批量改名恢复页面勾选；弹窗加"改名后仍保持选中"选项（默认不勾选）
-- **v3.13** — 整理后页自然排序、默认删空文件夹、加搜索框，切换时隐藏顶部工具条上移
-- **v3.12** — 对勾改蓝底白勾更清晰；表头与行对齐；批量改名弹窗内勾选（默认全不选）
-- **v3.11** — 大列表性能优化：原生 tk 行控件 + 行复用 + 分批渲染，499 壁纸不卡
-- **v3.10** — 批量改名新增"删编号字段"（输入 No-123 自动识别 No-数字 并删除）
-- **v3.9** — 批量改名新增"删文字"模式（按指定文字删除，非按字数）
-- **v3.8** — 融合弹窗默认勾选删除原文件夹；整理后页批量改名（多文件夹统一加字/删字数）
-- **v3.7** — pkg 完整提取图片/动图(GIF)/视频(MP4)，多帧 tex 合成 GIF，视频纹理导出 MP4
-- **v3.6** — 图片来源按 directories→files→pkg→其他文件夹 识别，排除 preview 预览图
-- **v3.5** — 融合弹窗两个选项默认不勾选；新文件夹名默认带去重后实际张数P
-- **v3.4** — 整理后页加重命名按钮；融合弹窗加重命名框
-- **v3.3** — 命名所有符号替换为 `-`，只留文字-文字，多个 `-` 合并为一个
-- **v3.2** — 融合弹窗两个默认勾选（删除原文件夹 / 重命名001-999）；单文件夹重排独立按钮
-- **v3.1** — 融合保留原名改数量P；融合后默认删除原文件夹（可勾选）；融合按钮简化
-- **v3.0** — 整理前/整理后页面；已整理标记；文件夹内容去重融合；单文件夹 001-999 重排；多语言文件名识别
-- **v2.6** — 默认不选；分组加"主页"；搜索按钮；全选作用于当前结果；整理前确认弹窗
-- **v2.5** — 表头上移，布局更紧凑
-- **v2.4** — 底部栏真正固定，窗口缩放不消失
-- **v2.3** — 命名空格改连字符；底部栏固定宽度
-- **v2.2** — 工具条上移；搜索防抖；版本号规范化
-- **v2.1** — CustomTkinter 深色界面；标签栏集成标题栏；盘符大写
-- **v2.0** — 字体放大；播放列表分组；pkg 提取；拖拽提取
 
 ## License
 
