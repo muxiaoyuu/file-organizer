@@ -56,13 +56,13 @@ Extract and run, no registry changes, no install traces. Best for USB drives or 
 GitHub 直连下载慢或失败时，把任意 Release 直链前缀换成以下任一加速镜像即可（实测可用）：
 If GitHub direct download is slow or failing, prepend any of the following mirrors to the direct link (verified working):
 
-- `https://ghfast.top/` + 原链接
-- `https://gh-proxy.com/` + 原链接
+- `https://gh-proxy.com/` + 原链接（实测可用，推荐）
 - `https://ghproxy.net/` + 原链接
+- `https://ghfast.top/` + 原链接
 
-**示例 / Example**（v5.0 绿色版，经 ghfast.top 加速）：
+**示例 / Example**（v5.0 绿色版，经 gh-proxy.com 加速）：
 ```
-https://ghfast.top/https://github.com/muxiaoyuu/file-organizer/releases/download/v5.0/FileOrganizer_v5.0_Portable.zip
+https://gh-proxy.com/https://github.com/muxiaoyuu/file-organizer/releases/download/v5.0/FileOrganizer_v5.0_Portable.zip
 ```
 
 > 用法就是把完整的 GitHub 链接拼接在镜像域名后面，链接本身不用改。第一个镜像失效时换下一个即可。用法：把完整的 GitHub 链接拼接在镜像域名后面，链接本身不用改。第一个镜像失效时换下一个即可。
