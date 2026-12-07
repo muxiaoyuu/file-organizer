@@ -540,14 +540,6 @@ def decode_tex_frame(full, frame):
     return None
 
 
-def tex_to_image(tex_data: bytes):
-    """兼容旧调用：返回第一帧 (PIL.Image, ext)。"""
-    full = parse_tex_full(tex_data)
-    if full is None or not full['frames']:
-        return None
-    return decode_tex_frame(full, full['frames'][0])
-
-
 def _dxt_decode(data, width, height, dxt_type):
     if _Image is None:
         return None
@@ -691,12 +683,6 @@ def extract_pkg_media(pkg_path: str, out_dir: str, start_idx: int = 1):
                 else:
                     stats['image'] += 1
     return saved, stats
-
-
-def extract_pkg_images(pkg_path: str, out_dir: str, start_idx: int = 1):
-    """兼容旧调用：只返回保存路径列表（含图片/动图/视频/音频）。"""
-    saved, _ = extract_pkg_media(pkg_path, out_dir, start_idx)
-    return saved
 
 
 def pkg_count_media(pkg_path: str):
@@ -888,13 +874,6 @@ except Exception:
     _cmp_logical = None
 
 
-def windows_key(s):
-    """用于sorted的key：调用 Windows StrCmpLogicalW，非 Windows 回退 natural_key。"""
-    if _cmp_logical is not None:
-        return functools.cmp_to_key(lambda a, b: _cmp_logical(a, b))(s)
-    return natural_key(s)
-
-
 def windows_sorted(items, reverse=False):
     """按 Windows 资源管理器名称排序。"""
     if _cmp_logical is not None:
@@ -923,18 +902,6 @@ def scan_done_folders(dest, reverse=False):
         result.append({'name': name, 'path': path, 'count': len(files),
                        'files': files, 'selected': False})
     return result
-
-
-def file_md5(path):
-    """按图片内容计算 MD5，用于内容去重（与文件名无关）。"""
-    h = hashlib.md5()
-    try:
-        with open(path, 'rb') as f:
-            for chunk in iter(lambda: f.read(1 << 20), b''):
-                h.update(chunk)
-        return h.hexdigest()
-    except Exception:
-        return None
 
 
 def base_folder_name(name):
@@ -1200,8 +1167,7 @@ class App:
             pass
 
         self._build_ui()
-        # 点X直接彻底退出（取消后台驻留）
-        self.tray = None
+        # 点X直接彻底退出
         self.root.protocol("WM_DELETE_WINDOW", self._real_quit)
         # 启动后自动扫描一次，打开即可看到壁纸列表
         self.root.after(300, self._scan)
@@ -1232,27 +1198,8 @@ class App:
         """取当前语言的界面文本。"""
         return TEXTS.get(self.lang, TEXTS['zh']).get(key, key)
 
-    # ---------- 后台驻留 / 托盘 ----------
-    def _hide_to_tray(self):
-        """兼容旧调用：现在点X一律直接退出。"""
-        self._real_quit()
-
-    def _restore_window(self):
-        """托盘「显示窗口」：恢复并显示主窗口。"""
-        try:
-            self.root.deiconify()
-            self.root.lift()
-            self.root.focus_force()
-        except Exception:
-            pass
-
     def _real_quit(self):
-        """退出：停止托盘 → 关闭主窗口。右键菜单为系统级固定注册，不随软件退出卸载。"""
-        try:
-            if self.tray:
-                self.tray.stop()
-        except Exception:
-            pass
+        """退出：关闭主窗口。右键菜单为系统级固定注册，不随软件退出卸载。"""
         try:
             self.root.destroy()
         except Exception:
@@ -2573,68 +2520,7 @@ def resource_path(rel):
     return os.path.join(base, rel)
 
 
-# ==================== 系统托盘 / 后台驻留 ====================
-
-def _make_tray_image():
-    """生成托盘图标（用自带 app_icon.ico，回退画一个简单图标）。"""
-    from PIL import Image, ImageDraw
-    ico = resource_path('app_icon.ico')
-    if os.path.isfile(ico):
-        try:
-            return Image.open(ico)
-        except Exception:
-            pass
-    img = Image.new('RGB', (64, 64), '#3a7ebf')
-    d = ImageDraw.Draw(img)
-    d.rectangle([14, 18, 50, 46], fill='#ffffff')
-    d.rectangle([18, 22, 46, 42], fill='#3a7ebf')
-    return img
-
-
-class TrayController:
-    """系统托盘控制器：点X隐藏窗口，托盘菜单显示/退出。"""
-
-    def __init__(self, app):
-        self.app = app
-        self.icon = None
-        self._build()
-
-    def _build(self):
-        try:
-            import pystray
-            from pystray import MenuItem
-            menu = pystray.Menu(
-                MenuItem(self.app.t('tray_show'), lambda icon, item: self.show(), default=True),
-                MenuItem(self.app.t('tray_quit'), lambda icon, item: self.quit()),
-            )
-            self.icon = pystray.Icon('file_organizer', _make_tray_image(),
-                                     APP_NAME, menu)
-            import threading
-            threading.Thread(target=self.icon.run, daemon=True).start()
-        except Exception as e:
-            self.app._log(f"托盘启动失败：{e}")
-
-    def show(self):
-        try:
-            self.app.root.after(0, self.app._restore_window)
-        except Exception:
-            pass
-
-    def quit(self):
-        try:
-            self.app.root.after(0, self.app._real_quit)
-        except Exception:
-            pass
-
-    def stop(self):
-        try:
-            if self.icon:
-                self.icon.stop()
-        except Exception:
-            pass
-
-
-# ==================== Win11 新菜单组件（MSIX）安装/卸载 ====================
+# ==================== Windows 右键菜单（注册表）====================
 # 组件文件位于 exe 同目录的「右键菜单组件」子目录；源码模式取脚本同目录。
 MENU_COMPONENT_PKG = 'Muxiaoyuu.FileOrganizerContextMenu'
 
