@@ -9,5 +9,40 @@ build/
 dist/
 *.spec
 
+# PyInstaller 构建临时目录
+_build_*/
+_dist_*/
+_*_tmp/
+
+# 打包产物（二进制发布文件不放 Git，统一走 GitHub Releases）
+*.exe
+*.zip
+*.msix
+*.msi
+*.dll
+*.pdb
+*.lib
+*.obj
+
+# 发布目录（本地打包产物）
+releases/
+
+# 右键菜单组件（C++ 编译产物）
+contextmenu_component/
+
+# 备份文件
+*.bak
+*.bak_*
+*.orig
+*.tmp
+
 # WorkBuddy 内部数据
 .workbuddy/
+
+# IDE / 编辑器
+.vscode/
+.idea/
+*.swp
+
+# 历史版本源码副本（本地打包用，git tag 已保存历史源码）
+v41fix/

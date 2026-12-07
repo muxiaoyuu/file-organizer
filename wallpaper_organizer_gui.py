@@ -22,7 +22,6 @@ import io
 import hashlib
 import shutil
 import struct
-import queue
 import threading
 import functools
 import ctypes
@@ -44,7 +43,7 @@ except ImportError:
 VERSION_MAJOR = 5
 VERSION_MINOR = 0
 VERSION = f"{VERSION_MAJOR}.{VERSION_MINOR}"
-APP_NAME = "文件资料助手（wallpaper）"
+APP_NAME = "文件整理助手（wallpaper）"
 APP_TITLE = f"{APP_NAME}  v{VERSION}"
 IMG_EXT = {'.jpg', '.jpeg', '.png', '.bmp', '.gif', '.webp', '.tif', '.tiff'}
 
@@ -75,20 +74,48 @@ TEXTS = {
         'settings': '设置', 'theme': '主题', 'refresh': '刷新列表', 'select_all': '全选',
         'select_none': '全不选', 'open_dir': '打开目录', 'search': '搜索', 'rename': '重命名',
         'batch_rename': '批量改名', 'fuse': '融合选中', 'renumber': '序号重排',
-        'start': '开始整理', 'preview': '仅预览', 'keep_bg': '关闭窗口后保持后台运行（托盘）',
+        'start': '开始整理', 'preview': '仅预览', 'keep_bg': '关闭窗口后直接退出（不驻留后台）',
         'language': '界面语言', 'file_types': '融合/去重支持的文件类型',
         'context_menu': '右键菜单', 'tray_show': '显示窗口', 'tray_quit': '退出程序',
         'settings_title': '设置', 'save': '保存', 'cancel': '取消',
+        'ctx_enable': '启用资源管理器右键菜单（打开软件时自动注册）',
+        'ctx_classic': '（已移除经典菜单方案）',
+        'ctx_reg': '注册右键菜单', 'ctx_unreg': '卸载右键菜单',
+        'ctx_info': ('软件运行时自动注册右键菜单，关闭软件后菜单自动消失。\n'
+                     '在资源管理器里选中 2 个及以上文件夹右键，\n'
+                     '即可看到「融合文件夹」「批量重命名」。'),
+        'newmenu_title': 'Win11 新菜单（一级菜单，Bandizip 样式）',
+        'newmenu_desc': '在资源管理器一级菜单直接显示「文件整理助手（wallpaper）」→ 批量重命名 / 文件夹融合去重。',
+        'newmenu_status_on': '状态：已安装', 'newmenu_status_off': '状态：未安装',
+        'newmenu_install': '安装新菜单', 'newmenu_uninstall': '卸载新菜单',
+        'newmenu_installing': '正在安装/卸载，请稍候…',
+        'newmenu_ok_install': 'Win11 新菜单已安装，右键文件夹即可看到。',
+        'newmenu_ok_uninstall': 'Win11 新菜单已卸载。',
+        'newmenu_fail': '操作失败：',
     },
     'en': {
         'tab_before': 'Before', 'tab_after': 'Organized', 'tab_pkg': 'pkg Extract', 'tab_log': 'Log',
         'settings': 'Settings', 'theme': 'Theme', 'refresh': 'Refresh', 'select_all': 'Select All',
         'select_none': 'Deselect All', 'open_dir': 'Open Folder', 'search': 'Search', 'rename': 'Rename',
         'batch_rename': 'Batch Rename', 'fuse': 'Merge Selected', 'renumber': 'Renumber',
-        'start': 'Start Organizing', 'preview': 'Preview Only', 'keep_bg': 'Keep running in background (tray)',
+        'start': 'Start Organizing', 'preview': 'Preview Only', 'keep_bg': 'Exit directly on close (no background)',
         'language': 'Language', 'file_types': 'File types for merge/dedup',
         'context_menu': 'Context Menu', 'tray_show': 'Show Window', 'tray_quit': 'Exit',
         'settings_title': 'Settings', 'save': 'Save', 'cancel': 'Cancel',
+        'ctx_enable': 'Enable Explorer context menu (registered on startup)',
+        'ctx_classic': '(classic menu option removed)',
+        'ctx_reg': 'Register menu', 'ctx_unreg': 'Unregister menu',
+        'ctx_info': ('Context menu registers on launch and disappears when the app closes.\n'
+                     'Right-click 2+ folders in Explorer to see\n'
+                     '"Merge Folders" and "Batch Rename".'),
+        'newmenu_title': 'Win11 Modern Menu (top-level, Bandizip style)',
+        'newmenu_desc': 'Shows "File Organizer (wallpaper)" in Explorer top-level menu -> Batch Rename / Fuse & Dedupe.',
+        'newmenu_status_on': 'Status: Installed', 'newmenu_status_off': 'Status: Not installed',
+        'newmenu_install': 'Install menu', 'newmenu_uninstall': 'Uninstall menu',
+        'newmenu_installing': 'Working, please wait...',
+        'newmenu_ok_install': 'Win11 modern menu installed. Right-click a folder to see it.',
+        'newmenu_ok_uninstall': 'Win11 modern menu uninstalled.',
+        'newmenu_fail': 'Failed: ',
     },
 }
 DEFAULT_DEST_DIR = r"D:\ye\good"
@@ -222,9 +249,10 @@ def load_prefs():
     """读 v5.0 偏好：后台驻留/语言/启用的文件类型。"""
     data = load_settings()
     return {
-        'keep_background': bool(data.get('keep_background', True)),
+        'keep_background': bool(data.get('keep_background', False)),  # 默认不驻留后台
         'language': data.get('language', 'zh'),
         'enabled_types': data.get('enabled_types', DEFAULT_ENABLED_TYPES),
+        'context_menu': bool(data.get('context_menu', True)),  # v5.0 默认开启右键菜单
     }
 
 
@@ -402,15 +430,6 @@ def parse_pkg(data: bytes):
         off += 4
         entries.append((name, size))
     return entries, off
-
-
-def parse_tex(blob: bytes):
-    """解析 tex 第一帧的 mip0（兼容旧调用）。"""
-    full = parse_tex_full(blob)
-    if full is None or not full['frames']:
-        return None
-    f = full['frames'][0]
-    return (full['image_format'], f['w'], f['h'], f['is_lz4'], f['dec_bytes'], f['data'])
 
 
 def parse_tex_full(blob: bytes):
@@ -1181,11 +1200,33 @@ class App:
             pass
 
         self._build_ui()
-        # 点X隐藏到托盘（不退出），托盘菜单可退出
+        # 点X直接彻底退出（取消后台驻留）
         self.tray = None
-        self.root.protocol("WM_DELETE_WINDOW", self._hide_to_tray)
+        self.root.protocol("WM_DELETE_WINDOW", self._real_quit)
         # 启动后自动扫描一次，打开即可看到壁纸列表
         self.root.after(300, self._scan)
+        # 启动后自动注册右键菜单（关闭软件时卸载）
+        if self.prefs.get('context_menu', True):
+            self.root.after(600, self._auto_register_menu)
+
+    def _auto_register_menu(self):
+        """启动后：写入 exe 路径供 Win11 新菜单组件调用 + 静默注册传统右键菜单。"""
+        # 1) 写入本程序路径到注册表（Win11 新菜单 COM 组件通过它找到 exe）
+        try:
+            import winreg
+            exe = os.path.abspath(sys.argv[0])
+            k = winreg.CreateKey(winreg.HKEY_CURRENT_USER, r'Software\FileOrganizer')
+            winreg.SetValueEx(k, 'ExePath', 0, winreg.REG_SZ, exe)
+            winreg.CloseKey(k)
+            self._log(f"右键菜单程序路径已写入：{exe}")
+        except Exception as e:
+            self._log(f"写入菜单程序路径失败：{e}")
+        # 2) 传统右键菜单注册（“显示更多选项”内兜底，Win11 新菜单由 MSIX 组件提供）
+        try:
+            ok, msg = install_context_menu()
+            self._log(f"右键菜单自动注册：{'成功' if ok else '失败'} — {msg}")
+        except Exception as e:
+            self._log(f"右键菜单自动注册异常：{e}")
 
     def t(self, key):
         """取当前语言的界面文本。"""
@@ -1193,17 +1234,8 @@ class App:
 
     # ---------- 后台驻留 / 托盘 ----------
     def _hide_to_tray(self):
-        """点关闭按钮：按设置决定隐藏到托盘还是直接退出。"""
-        if not self.prefs.get('keep_background', True):
-            self._real_quit()
-            return
-        if self.tray is None:
-            try:
-                self.tray = TrayController(self)
-            except Exception:
-                pass
-        self.root.withdraw()
-        self._log("已最小化到系统托盘，右键托盘图标可显示/退出")
+        """兼容旧调用：现在点X一律直接退出。"""
+        self._real_quit()
 
     def _restore_window(self):
         """托盘「显示窗口」：恢复并显示主窗口。"""
@@ -1215,7 +1247,7 @@ class App:
             pass
 
     def _real_quit(self):
-        """托盘「退出」：真正关闭程序。"""
+        """退出：停止托盘 → 关闭主窗口。右键菜单为系统级固定注册，不随软件退出卸载。"""
         try:
             if self.tray:
                 self.tray.stop()
@@ -1227,62 +1259,134 @@ class App:
             pass
 
     def _context_menu_settings(self):
-        """右键菜单设置弹窗：注册/卸载 Windows 资源管理器右键菜单。"""
+        """右键菜单设置弹窗：传统菜单开关 + Win11 新菜单组件安装/卸载。"""
         import tkinter.messagebox as mb
         win = ctk.CTkToplevel(self.root)
-        win.title("右键菜单设置")
-        win.geometry("500x300")
+        win.title(self.t('context_menu'))
+        win.geometry("560x470")
         win.resizable(False, False)
         win.transient(self.root)
         win.update_idletasks()
-        x = self.root.winfo_x() + (self.root.winfo_width() - 500) // 2
-        y = self.root.winfo_y() + (self.root.winfo_height() - 300) // 2
+        x = self.root.winfo_x() + (self.root.winfo_width() - 560) // 2
+        y = self.root.winfo_y() + (self.root.winfo_height() - 470) // 2
         win.geometry(f"+{max(x,0)}+{max(y,0)}")
         ctk.CTkLabel(win, text="Windows 资源管理器右键菜单",
-                     font=ctk.CTkFont(size=16, weight="bold")).pack(anchor='w', padx=24, pady=(18, 8))
-        info = ("注册后，在资源管理器里选中 2 个及以上文件夹右键，\n"
-                "会出现「融合文件夹」「批量重命名」两个菜单项，\n"
-                "功能与本软件一致。程序可点 X 隐藏到托盘后台运行。\n"
-                "（注册到当前用户，无需管理员权限）")
-        ctk.CTkLabel(win, text=info, font=ctk.CTkFont(size=12),
-                     justify='left').pack(anchor='w', padx=24, pady=(0, 12))
-        def do_install():
-            ok, msg = install_context_menu()
-            mb.showinfo("注册右键菜单", msg, parent=win)
-        def do_uninstall():
-            ok, msg = uninstall_context_menu()
-            mb.showinfo("卸载右键菜单", msg, parent=win)
+                     font=ctk.CTkFont(size=16, weight="bold")).pack(anchor='w', padx=24, pady=(16, 8))
+        ctk.CTkLabel(win, text=self.t('ctx_info'), font=ctk.CTkFont(size=12),
+                     justify='left').pack(anchor='w', padx=24, pady=(0, 8))
+        v_ctx = tk.BooleanVar(value=self.prefs.get('context_menu', True))
+        ctk.CTkCheckBox(win, text=self.t('ctx_enable'), variable=v_ctx,
+                        font=ctk.CTkFont(size=12), checkbox_width=18, checkbox_height=18
+                        ).pack(anchor='w', padx=24, pady=(0, 6))
         bf = ctk.CTkFrame(win, fg_color="transparent")
-        bf.pack(fill='x', padx=24, pady=(10, 0))
-        ctk.CTkButton(bf, text="注册右键菜单", width=130, height=34,
-                      command=do_install).pack(side='left', padx=(0, 10))
-        ctk.CTkButton(bf, text="卸载右键菜单", width=130, height=34,
-                      fg_color="transparent", command=do_uninstall).pack(side='left')
-        ctk.CTkButton(win, text="关闭", width=80, height=30,
-                      command=win.destroy).pack(side='bottom', pady=16)
+        bf.pack(fill='x', padx=24, pady=(4, 0))
+        ctk.CTkButton(bf, text=self.t('save'), width=110, height=32,
+                      command=lambda: self._apply_legacy_ctx(v_ctx, win)).pack(side='left', padx=(0, 8))
+
+        # ---- Win11 新菜单组件（MSIX）----
+        sep = ctk.CTkFrame(win, height=1, fg_color=("gray70", "gray35"))
+        sep.pack(fill='x', padx=24, pady=(14, 10))
+        ctk.CTkLabel(win, text=self.t('newmenu_title'),
+                     font=ctk.CTkFont(size=13, weight="bold")).pack(anchor='w', padx=24, pady=(0, 4))
+        ctk.CTkLabel(win, text=self.t('newmenu_desc'), font=ctk.CTkFont(size=11),
+                     text_color=("gray50", "gray60"), justify='left', wraplength=500
+                     ).pack(anchor='w', padx=24, pady=(0, 8))
+        status = ctk.CTkLabel(win, text='', font=ctk.CTkFont(size=12, weight="bold"))
+        status.pack(anchor='w', padx=24, pady=(0, 6))
+
+        def refresh_status():
+            on = menu_component_installed()
+            status.configure(text=(self.t('newmenu_status_on') if on else self.t('newmenu_status_off')),
+                             text_color=("green", "#5cb85c") if on else ("gray50", "gray60"))
+            return on
+
+        refresh_status()
+
+        nbf = ctk.CTkFrame(win, fg_color="transparent")
+        nbf.pack(fill='x', padx=24, pady=(2, 0))
+        install_btn = ctk.CTkButton(nbf, text=self.t('newmenu_install'), width=120, height=34,
+                                    fg_color="#2b8a3e", hover_color="#237231")
+        uninstall_btn = ctk.CTkButton(nbf, text=self.t('newmenu_uninstall'), width=120, height=34,
+                                      fg_color="transparent", border_width=1,
+                                      text_color=("gray20", "gray80"))
+
+        def on_done(ok, msg, action):
+            install_btn.configure(state='normal')
+            uninstall_btn.configure(state='normal')
+            refresh_status()
+            if ok:
+                text = (self.t('newmenu_ok_install') if action == 'install'
+                        else self.t('newmenu_ok_uninstall'))
+            else:
+                text = self.t('newmenu_fail') + str(msg)
+            try:
+                mb.showinfo(self.t('context_menu'), text, parent=win)
+            except Exception:
+                pass
+
+        def do_install():
+            install_btn.configure(state='disabled')
+            uninstall_btn.configure(state='disabled')
+            run_menu_helper('install', lambda ok, msg: on_done(ok, msg, 'install'))
+
+        def do_uninstall():
+            install_btn.configure(state='disabled')
+            uninstall_btn.configure(state='disabled')
+            run_menu_helper('uninstall', lambda ok, msg: on_done(ok, msg, 'uninstall'))
+
+        install_btn.configure(command=do_install)
+        uninstall_btn.configure(command=do_uninstall)
+        install_btn.pack(side='left', padx=(0, 8))
+        uninstall_btn.pack(side='left')
+
+        ctk.CTkButton(win, text=self.t('cancel'), width=80, height=30,
+                      fg_color="transparent", command=win.destroy).pack(side='bottom', pady=12)
+
+    def _apply_legacy_ctx(self, v_ctx, win):
+        """应用传统注册表右键菜单开关。"""
+        import tkinter.messagebox as mb
+        enable = v_ctx.get()
+        self.prefs['context_menu'] = enable
+        save_prefs(self.prefs)
+        ok, msg = (install_context_menu() if enable else uninstall_context_menu())
+        mb.showinfo(self.t('context_menu'), msg, parent=win)
 
     def _open_settings(self):
         """v5.0 设置面板：后台驻留 / 中英文 / 融合支持的文件类型。"""
         win = ctk.CTkToplevel(self.root)
         win.title(self.t('settings_title'))
-        win.geometry("560x560")
+        win.geometry("560x650")
         win.resizable(False, False)
         win.transient(self.root)
         win.update_idletasks()
         x = self.root.winfo_x() + (self.root.winfo_width() - 560) // 2
-        y = self.root.winfo_y() + (self.root.winfo_height() - 560) // 2
+        y = self.root.winfo_y() + (self.root.winfo_height() - 650) // 2
         win.geometry(f"+{max(x,0)}+{max(y,0)}")
 
         ctk.CTkLabel(win, text=self.t('settings_title'),
                      font=ctk.CTkFont(size=17, weight="bold")).pack(anchor='w', padx=24, pady=(18, 12))
 
-        # 1. 后台驻留
-        v_bg = tk.BooleanVar(value=self.prefs.get('keep_background', True))
-        ctk.CTkCheckBox(win, text=self.t('keep_bg'), variable=v_bg,
+        # 1. Win11 新菜单组件（安装/卸载入口）—— 与 Bandizip 一致的可装可卸
+        nm = ctk.CTkFrame(win, corner_radius=8, fg_color=("gray90", "gray20"))
+        nm.pack(fill='x', padx=24, pady=(0, 10))
+        ctk.CTkLabel(nm, text=self.t('newmenu_title'),
+                     font=ctk.CTkFont(size=12, weight="bold")).pack(anchor='w', padx=12, pady=(8, 2))
+        nm_status = ctk.CTkLabel(nm, text='', font=ctk.CTkFont(size=11))
+        nm_status.pack(anchor='w', padx=12, pady=(0, 4))
+        _on = menu_component_installed()
+        nm_status.configure(text=(self.t('newmenu_status_on') if _on else self.t('newmenu_status_off')),
+                            text_color=("green", "#5cb85c") if _on else ("gray50", "gray60"))
+        ctk.CTkButton(nm, text=self.t('context_menu') + '...', width=130, height=28,
+                      command=lambda: (win.destroy(), self._context_menu_settings())
+                      ).pack(anchor='w', padx=12, pady=(0, 10))
+
+        # 2. 传统右键菜单开关（默认开启）
+        v_ctx = tk.BooleanVar(value=self.prefs.get('context_menu', True))
+        ctk.CTkCheckBox(win, text=self.t('ctx_enable'), variable=v_ctx,
                         font=ctk.CTkFont(size=12), checkbox_width=18, checkbox_height=18
                         ).pack(anchor='w', padx=24, pady=4)
 
-        # 2. 语言切换
+        # 3. 语言切换
         row = ctk.CTkFrame(win, fg_color="transparent")
         row.pack(fill='x', padx=24, pady=(14, 4))
         ctk.CTkLabel(row, text=self.t('language') + "：",
@@ -1311,15 +1415,23 @@ class App:
             cb.grid(row=i // cols, column=i % cols, padx=6, pady=5, sticky='w')
 
         def do_save():
-            self.prefs['keep_background'] = v_bg.get()
+            old_ctx = self.prefs.get('context_menu', True)
             self.prefs['language'] = 'zh' if v_lang.get() == '中文' else 'en'
             self.prefs['enabled_types'] = [g for g, v in v_types.items() if v.get()]
+            self.prefs['context_menu'] = v_ctx.get()
             save_prefs(self.prefs)
             self.lang = self.prefs['language']
+            # 右键菜单开关变化 → 立即注册/卸载
+            ctx_msg = ''
+            if self.prefs['context_menu'] != old_ctx or self.prefs['context_menu']:
+                ok, msg = (install_context_menu() if self.prefs['context_menu']
+                           else uninstall_context_menu())
+                ctx_msg = ('\n' + msg) if self.prefs['context_menu'] != old_ctx else ''
             win.destroy()
             try:
                 import tkinter.messagebox as mb
-                mb.showinfo(self.t('settings_title'), "设置已保存 / Settings saved", parent=self.root)
+                mb.showinfo(self.t('settings_title'),
+                            "设置已保存 / Settings saved" + ctx_msg, parent=self.root)
             except Exception:
                 pass
 
@@ -1348,7 +1460,7 @@ class App:
         header.pack(fill='x', padx=12, pady=(10, 6))
         header.pack_propagate(False)
         self.card_frames.append(header)
-        ctk.CTkLabel(header, text="壁纸整理工具（wallpaper）", font=ctk.CTkFont(size=18, weight="bold")).pack(side='left', padx=(16, 6))
+        ctk.CTkLabel(header, text=APP_NAME, font=ctk.CTkFont(size=18, weight="bold")).pack(side='left', padx=(16, 6))
         ctk.CTkLabel(header, text=f"v{VERSION}", font=ctk.CTkFont(size=11),
                      text_color=("gray60", "gray40")).pack(side='left')
         # 标签切换按钮（集成在标题栏，类似 Word）
@@ -2495,8 +2607,8 @@ class TrayController:
                 MenuItem(self.app.t('tray_show'), lambda icon, item: self.show(), default=True),
                 MenuItem(self.app.t('tray_quit'), lambda icon, item: self.quit()),
             )
-            self.icon = pystray.Icon('wallpaper_organizer', _make_tray_image(),
-                                     '壁纸整理工具', menu)
+            self.icon = pystray.Icon('file_organizer', _make_tray_image(),
+                                     APP_NAME, menu)
             import threading
             threading.Thread(target=self.icon.run, daemon=True).start()
         except Exception as e:
@@ -2520,6 +2632,97 @@ class TrayController:
                 self.icon.stop()
         except Exception:
             pass
+
+
+# ==================== Win11 新菜单组件（MSIX）安装/卸载 ====================
+# 组件文件位于 exe 同目录的「右键菜单组件」子目录；源码模式取脚本同目录。
+MENU_COMPONENT_PKG = 'Muxiaoyuu.FileOrganizerContextMenu'
+
+
+def _menu_component_dir():
+    """返回右键菜单组件目录（含 msix/cer/_menu_helper.ps1）。"""
+    if getattr(sys, 'frozen', False):
+        base = os.path.dirname(sys.executable)
+    else:
+        base = os.path.dirname(os.path.abspath(__file__))
+    d = os.path.join(base, '右键菜单组件')
+    if os.path.isdir(d):
+        return d
+    # 源码开发目录
+    alt = os.path.join(base, 'contextmenu_component')
+    return alt if os.path.isdir(alt) else d
+
+
+def menu_component_installed():
+    """检测 MSIX 新菜单组件是否已安装。"""
+    if os.name != 'nt':
+        return False
+    try:
+        import subprocess
+        r = subprocess.run(
+            ['powershell', '-NoProfile', '-Command',
+             f'Get-AppxPackage -Name {MENU_COMPONENT_PKG} | Select-Object -ExpandProperty PackageFullName'],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0), timeout=8)
+        return bool(r.stdout and r.stdout.strip())
+    except Exception:
+        return False
+
+
+def run_menu_helper(action, done_cb):
+    """静默提权调用 _menu_helper.ps1 安装/卸载新菜单组件。
+    action: 'install' | 'uninstall'；done_cb(ok, msg) 回主线程调用。
+    """
+    comp = _menu_component_dir()
+    ps1 = os.path.join(comp, '_menu_helper.ps1')
+    if not os.path.isfile(ps1):
+        done_cb(False, f'找不到组件脚本：{ps1}')
+        return
+    result_file = os.path.join(comp, '_menu_result.json')
+    try:
+        if os.path.exists(result_file):
+            os.remove(result_file)
+    except Exception:
+        pass
+    exe_arg = f'"{sys.executable}"' if getattr(sys, 'frozen', False) else ''
+    params = (f'-NoProfile -ExecutionPolicy Bypass -File "{ps1}" '
+              f'-Action {action} -ExePath {exe_arg} -ResultFile "{result_file}"')
+    try:
+        rc = ctypes.windll.shell32.ShellExecuteW(
+            None, 'runas', 'powershell.exe', params, comp, 0)
+        if rc <= 32:
+            done_cb(False, f'无法启动提权安装（code={rc}）')
+            return
+    except Exception as e:
+        done_cb(False, f'提权调用失败：{e}')
+        return
+
+    def poll():
+        import time
+        ok, msg = False, '操作超时（请检查是否弹出了 UAC 确认）'
+        deadline = time.time() + 60
+        while time.time() < deadline:
+            if os.path.exists(result_file):
+                try:
+                    with open(result_file, 'r', encoding='utf-8') as f:
+                        data = json.load(f)
+                    ok = bool(data.get('ok'))
+                    msg = data.get('msg', '')
+                    break
+                except Exception:
+                    pass
+            time.sleep(0.5)
+        try:
+            if os.path.exists(result_file):
+                os.remove(result_file)
+        except Exception:
+            pass
+        try:
+            done_cb(ok, msg)
+        except Exception:
+            pass
+
+    threading.Thread(target=poll, daemon=True).start()
 
 
 # ==================== Windows 右键菜单（注册表）====================
@@ -2555,6 +2758,79 @@ def _refresh_explorer():
         pass
 
 
+# Win11 经典右键菜单开关：注册表 CLSID 技巧（24H2 仍有效）
+# 开启后所有传统 shell 菜单项（含本软件的融合/重命名）直接显示在一级菜单，
+# 不再折叠进「显示更多选项」。这是让菜单像 Bandizip 一样直接显示的轻量方案。
+CLASSIC_MENU_CLSID = r'Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}'
+
+
+def is_classic_menu_enabled():
+    """检测 Win11 是否已切到经典右键菜单样式。"""
+    if os.name != 'nt':
+        return False
+    try:
+        import winreg
+        k = winreg.OpenKey(winreg.HKEY_CURRENT_USER, CLASSIC_MENU_CLSID,
+                           0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY)
+        try:
+            winreg.OpenKey(k, 'InprocServer32')
+            return True
+        finally:
+            winreg.CloseKey(k)
+    except OSError:
+        return False
+
+
+def _restart_explorer():
+    """重启 Explorer 让菜单样式立即生效（taskkill + start）。"""
+    if os.name != 'nt':
+        return False
+    try:
+        import subprocess
+        subprocess.run(['taskkill', '/F', '/IM', 'explorer.exe'],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
+        subprocess.Popen(['explorer.exe'],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
+    except Exception:
+        return False
+
+
+def set_classic_menu(enable, restart=False):
+    """开启/关闭 Win11 经典右键菜单样式。返回 (ok, msg)。"""
+    if os.name != 'nt':
+        return False, '仅支持 Windows'
+    try:
+        import winreg
+        if enable:
+            k = winreg.CreateKey(winreg.HKEY_CURRENT_USER, CLASSIC_MENU_CLSID)
+            sub = winreg.CreateKey(k, 'InprocServer32')
+            winreg.SetValueEx(sub, '', 0, winreg.REG_SZ, '')
+            winreg.CloseKey(sub)
+            winreg.CloseKey(k)
+            msg = '已开启经典右键菜单样式：融合/重命名会直接显示在右键菜单。'
+        else:
+            try:
+                winreg.DeleteKey(winreg.HKEY_CURRENT_USER,
+                                 CLASSIC_MENU_CLSID + r'\InprocServer32')
+            except FileNotFoundError:
+                pass
+            try:
+                winreg.DeleteKey(winreg.HKEY_CURRENT_USER, CLASSIC_MENU_CLSID)
+            except FileNotFoundError:
+                pass
+            msg = '已恢复 Win11 新菜单样式（融合/重命名需在「显示更多选项」里找）。'
+        _refresh_explorer()
+        if restart:
+            _restart_explorer()
+            msg += '\n已重启资源管理器使其生效。'
+        else:
+            msg += '\n请重启资源管理器（或注销重登）后生效。'
+        return True, msg
+    except Exception as e:
+        return False, f'设置失败：{e}'
+
+
 def install_context_menu():
     """注册右键菜单：选中文件夹时显示融合/批量改名。返回 (ok, msg)。"""
     if os.name != 'nt':
@@ -2564,8 +2840,8 @@ def install_context_menu():
         exe = _exe_path()
         root = _dir_shell_key()
         for key_name, label, flag in [
-            (MENU_KEY_FUSE, '融合文件夹（文件资料助手）', '--fuse'),
-            (MENU_KEY_RENAME, '批量重命名（文件资料助手）', '--rename'),
+            (MENU_KEY_FUSE, f'融合文件夹（{APP_NAME}）', '--fuse'),
+            (MENU_KEY_RENAME, f'批量重命名（{APP_NAME}）', '--rename'),
         ]:
             k = winreg.CreateKey(root, key_name)
             winreg.SetValueEx(k, '', 0, winreg.REG_SZ, label)
