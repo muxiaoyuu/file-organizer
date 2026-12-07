@@ -2954,8 +2954,149 @@ def _cli_result(title, lines):
         print('\n'.join(lines))
 
 
+def _cli_batch_rename_dialog(n_folders, sample_name):
+    """右键菜单用的批量改名对话框：与软件内「批量改名」模板一致。
+
+    返回 (mode, value) 或 None（取消）。mode ∈ {删编号字段, 删文字,
+    加文字-开头, 加文字-末尾, 删字数-开头, 删字数-末尾}。
+    """
+    ctk.set_appearance_mode("dark")
+    ctk.set_default_color_theme("blue")
+    root = ctk.CTk()
+    root.withdraw()
+    modes = ['删编号字段', '删文字', '加文字-开头', '加文字-末尾', '删字数-开头', '删字数-末尾']
+    result = {'ok': False, 'mode': modes[0], 'value': ''}
+    win = ctk.CTkToplevel(root)
+    win.title("批量重命名")
+    win.geometry("560x320")
+    win.resizable(False, False)
+    win.update_idletasks()
+    w = win.winfo_screenwidth(); h = win.winfo_screenheight()
+    win.geometry(f"+{(w - 560) // 2}+{(h - 320) // 2}")
+    ctk.CTkLabel(win, text=f"批量重命名（已选 {n_folders} 个文件夹）",
+                 font=ctk.CTkFont(size=15, weight="bold")).pack(anchor='w', padx=20, pady=(14, 8))
+    row1 = ctk.CTkFrame(win, fg_color="transparent")
+    row1.pack(fill='x', padx=20)
+    ctk.CTkLabel(row1, text="方式：", font=ctk.CTkFont(size=12)).pack(side='left')
+    mode_var = tk.StringVar(value=modes[0])
+    ctk.CTkComboBox(row1, values=modes, variable=mode_var, width=150, height=28).pack(side='left', padx=6)
+    ctk.CTkLabel(row1, text="文字/字数：", font=ctk.CTkFont(size=12)).pack(side='left', padx=(10, 4))
+    entry = ctk.CTkEntry(row1, width=150, height=28, placeholder_text="删编号填 No-123，其它填文字/字数")
+    entry.pack(side='left')
+    preview = ctk.CTkLabel(win, text="", font=ctk.CTkFont(size=12),
+                           text_color=("#3a7ebf", "#5da9e9"), justify='left', wraplength=470)
+    preview.pack(anchor='w', padx=20, pady=(14, 4))
+
+    def calc_name(name, mode, val):
+        if mode == '删编号字段':
+            pattern = re.sub(r'\d+', r'\\d+', re.escape(val))
+            try:
+                out = re.sub(pattern, '', name, flags=re.I)
+            except re.error:
+                return None
+            return re.sub(r'-{2,}', '-', out).strip('-')
+        if mode == '删文字':
+            return name.replace(val, '')
+        if mode == '加文字-开头':
+            return val + name
+        if mode == '加文字-末尾':
+            return name + val
+        try:
+            n = int(val)
+        except ValueError:
+            return None
+        if n < 0:
+            return None
+        if mode == '删字数-开头':
+            return name[n:]
+        if mode == '删字数-末尾':
+            return name[:len(name) - n] if n <= len(name) else ''
+        return None
+
+    def on_change(*_):
+        m = mode_var.get(); v = entry.get().strip()
+        out = calc_name(sample_name, m, v) if v else None
+        preview.configure(text=(f"预览：{sample_name}  →  {out}"
+                                if out is not None else "预览：（输入文字或数字）"))
+
+    mode_var.trace_add('write', on_change)
+    entry.bind('<KeyRelease>', on_change)
+    on_change()
+    btns = ctk.CTkFrame(win, fg_color="transparent")
+    btns.pack(fill='x', padx=20, pady=(16, 0))
+
+    def on_ok():
+        if not entry.get().strip():
+            return
+        result.update(ok=True, mode=mode_var.get(), value=entry.get().strip())
+        win.destroy()
+
+    def on_cancel():
+        win.destroy()
+
+    ctk.CTkButton(btns, text="确定改名", width=100, height=32, command=on_ok).pack(side='right', padx=6)
+    ctk.CTkButton(btns, text="取消", width=76, height=32, fg_color="transparent",
+                  command=on_cancel).pack(side='right')
+    entry.focus_set()
+    win.grab_set()
+    win.wait_window()
+    root.destroy()
+    if not result['ok']:
+        return None
+    return result['mode'], result['value']
+
+
+def _cli_fuse_dialog(n_folders, total, default_name):
+    """右键菜单用的融合确认对话框：与软件内「确认融合」模板一致。
+
+    返回 (新文件夹名, 删除原文件夹, 重命名排序) 或 None（取消）。
+    """
+    ctk.set_appearance_mode("dark")
+    ctk.set_default_color_theme("blue")
+    root = ctk.CTk()
+    root.withdraw()
+    result = {'ok': False, 'name': None, 'del_': False, 'rename': True}
+    win = ctk.CTkToplevel(root)
+    win.title("确认融合")
+    win.geometry("460x320")
+    win.resizable(False, False)
+    win.update_idletasks()
+    w = win.winfo_screenwidth(); h = win.winfo_screenheight()
+    win.geometry(f"+{(w - 460) // 2}+{(h - 320) // 2}")
+    ctk.CTkLabel(win, text="确认融合", font=ctk.CTkFont(size=17, weight="bold")).pack(anchor='w', padx=20, pady=(14, 4))
+    ctk.CTkLabel(win, text=f"将 {n_folders} 个文件夹（共 {total} 张）按图片内容去重后融合。",
+                 font=ctk.CTkFont(size=12)).pack(anchor='w', padx=20, pady=(0, 10))
+    ctk.CTkLabel(win, text="新文件夹名：", font=ctk.CTkFont(size=12)).pack(anchor='w', padx=20, pady=(0, 3))
+    entry = ctk.CTkEntry(win, width=420, height=30, font=ctk.CTkFont(size=13))
+    entry.pack(padx=20)
+    entry.insert(0, default_name)
+    v_del = tk.BooleanVar(value=False)   # 右键融合默认不删除（安全）
+    v_ren = tk.BooleanVar(value=True)    # 默认重命名排序 001-999
+    ctk.CTkCheckBox(win, text="删除要融合的文件夹", variable=v_del,
+                    font=ctk.CTkFont(size=13), checkbox_width=18, checkbox_height=18).pack(anchor='w', padx=24, pady=(12, 4))
+    ctk.CTkCheckBox(win, text="图片重命名排序 001-999", variable=v_ren,
+                    font=ctk.CTkFont(size=13), checkbox_width=18, checkbox_height=18).pack(anchor='w', padx=24, pady=4)
+    btns = ctk.CTkFrame(win, fg_color="transparent")
+    btns.pack(fill='x', padx=20, pady=(14, 0))
+
+    def on_ok():
+        result.update(ok=True, name=entry.get().strip(), del_=v_del.get(), rename=v_ren.get())
+        win.destroy()
+
+    ctk.CTkButton(btns, text="确定融合", width=100, height=32, command=on_ok).pack(side='right', padx=6)
+    ctk.CTkButton(btns, text="取消", width=76, height=32, fg_color="transparent",
+                  command=win.destroy).pack(side='right')
+    entry.focus_set()
+    win.grab_set()
+    win.wait_window()
+    root.destroy()
+    if not result['ok']:
+        return None
+    return result['name'] or default_name, result['del_'], result['rename']
+
+
 def run_cli_fuse(paths):
-    """右键「融合文件夹」：与软件内融合功能一致（按内容去重、001编号、可删除原文件夹）。"""
+    """右键「融合文件夹」：与软件内融合功能一致（弹窗确认 + 内容去重 + 001编号 + 可选删除）。"""
     folders = _parse_paths(paths)
     if len(folders) < 2:
         _cli_result('融合文件夹', ['请至少选择 2 个文件夹。'])
@@ -2967,52 +3108,64 @@ def run_cli_fuse(paths):
         enabled = prefs.get('enabled_types', DEFAULT_ENABLED_TYPES)
         prepared = unique_images(items, enabled)
         all_files, unique, _ = prepared
+        total = len(all_files)
         base = os.path.basename(folders[0])
+        default_name = f"{base_folder_name(base)}-{len(unique)}P"
+        # 弹与软件内一致的「确认融合」对话框
+        opts = _cli_fuse_dialog(len(folders), total, default_name)
+        if opts is None:
+            return
+        custom_name, del_orig, do_rename = opts
+        if any(c in custom_name for c in '\\/:*?"<>|'):
+            _cli_result('融合失败', ['文件夹名不能包含 \\ / : * ? " < > | 这些字符。'])
+            return
         out, orig, uniq, dup, deleted = fuse_folders(
-            items, dest, base, progress=None, delete_original=False,
-            do_rename=True, custom_name='', prepared=prepared)
+            items, dest, base, progress=None, delete_original=del_orig,
+            do_rename=do_rename, custom_name=custom_name, prepared=prepared)
+        extra = f'\n已删除 {len(deleted)} 个原文件夹' if deleted else ''
+        ren = '已重排 001-999' if do_rename else '保留原文件名'
         _cli_result('融合完成', [
             f'输出：{out}',
             f'原始 {orig} 个文件 → 去重后 {uniq} 个（重复 {dup} 个）',
-            '文件已按顺序编号 001、002…（保留原扩展名）',
-            '（为安全起见，右键融合不删除原文件夹，请确认后手动删除）',
+            ren + extra,
         ])
     except Exception as e:
         _cli_result('融合失败', [str(e)])
 
 
 def run_cli_rename(paths):
-    """右键「批量重命名」：弹窗输入规则，与软件内批量改名一致。"""
+    """右键「批量重命名」：弹与软件内一致的「批量改名」对话框（模式下拉 + 预览）。"""
     folders = _parse_paths(paths)
     if len(folders) < 2:
         _cli_result('批量重命名', ['请至少选择 2 个文件夹。'])
         return
-    # 用简单 Tk 弹窗收集改名规则（与软件内一致的 mode + value）
-    import tkinter as tk
-    from tkinter import simpledialog
-    root = tk.Tk()
-    root.withdraw()
-    rule = simpledialog.askstring(
-        '批量重命名',
-        f'已选 {len(folders)} 个文件夹。\n输入改名规则（同软件内）：\n'
-        '  删编号：No-123\n  删文字：Kokuhui-\n  加前缀：新建-\n  加后缀：-完成\n'
-        '  删前N字/删后N字：直接输入数字（在下方模式选择）',
-        parent=root)
-    root.destroy()
-    if not rule:
+    sample_name = os.path.basename(folders[0])
+    rule = _cli_batch_rename_dialog(len(folders), sample_name)
+    if rule is None:
         return
-    # 默认按"删文字"处理（最常见）；以 No-数字 形式按删编号处理
-    mode = '删文字'
-    if re.match(r'^no-?\d+$', rule, re.I):
-        mode = '删编号字段'
+    mode, value = rule
     done = skipped = 0
     for p in folders:
         name = os.path.basename(p)
         if mode == '删编号字段':
-            pattern = re.sub(r'\d+', lambda m: r'\\d+', re.escape(rule))
+            pattern = re.sub(r'\d+', r'\\d+', re.escape(value))
             new_name = re.sub(r'-{2,}', '-', re.sub(pattern, '', name, flags=re.I)).strip('-')
+        elif mode == '删文字':
+            new_name = name.replace(value, '')
+        elif mode == '加文字-开头':
+            new_name = value + name
+        elif mode == '加文字-末尾':
+            new_name = name + value
         else:
-            new_name = name.replace(rule, '')
+            try:
+                n = int(value)
+            except ValueError:
+                skipped += 1
+                continue
+            if mode == '删字数-开头':
+                new_name = name[n:]
+            else:
+                new_name = name[:len(name) - n] if n <= len(name) else ''
         if not new_name or new_name == name:
             skipped += 1
             continue
@@ -3027,7 +3180,7 @@ def run_cli_rename(paths):
             skipped += 1
     _cli_result('批量重命名完成', [
         f'成功 {done} 个，跳过 {skipped} 个',
-        f'规则：{mode} = {rule}',
+        f'规则：{mode} = {value}',
     ])
 
 
