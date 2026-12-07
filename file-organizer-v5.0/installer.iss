@@ -1,9 +1,9 @@
 ; Inno Setup 脚本 - 文件整理助手 v5.0
-#define MyAppName "文件整理助手"
+#define MyAppName "文件整理助手（wallpaper）"
 #define MyAppVersion "5.0"
 #define MyAppPublisher "muxiaoyuu"
 #define MyAppURL "https://github.com/muxiaoyuu/file-organizer"
-#define MyAppExeName "FileOrganizer_v5.0.exe"
+#define MyAppExeName "文件整理助手.exe"
 
 [Setup]
 AppId={{1C9D4E7F-3A6B-4D2E-8F1A-5B7C0E9D3F42}
@@ -36,13 +36,13 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "创建桌面快捷方式 / Create desktop shortcut"; GroupDescription: "快捷方式 / Shortcuts:"; Flags: unchecked
 
 [Files]
-Source: "FileOrganizer_v5.0.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "文件整理助手.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "README.md"; DestDir: "{app}"; Flags: ignoreversion
-Source: "右键菜单组件\*"; DestDir: "{app}\右键菜单组件"; Flags: ignoreversion
+Source: "ContextMenu\*"; DestDir: "{app}\ContextMenu"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
-Name: "{group}\安装Win11右键菜单(管理员)"; Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\右键菜单组件\install_menu.ps1"""
+Name: "{group}\安装Win11右键菜单(管理员)"; Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\ContextMenu\install_menu.ps1"""
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 

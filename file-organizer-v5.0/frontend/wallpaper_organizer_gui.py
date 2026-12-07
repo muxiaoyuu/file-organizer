@@ -1051,15 +1051,27 @@ class VirtualList:
         self.frame = tk.Frame(parent, bg=bg)
         self.frame.pack(fill='both', expand=True, padx=6, pady=(2, 6))
         self.canvas = tk.Canvas(self.frame, bg=bg, highlightthickness=0, bd=0)
-        # 根据背景亮度判断主题，给原生 Scrollbar 配对应色，避免深色主题下出现白色滑块
+        # 用 ttk.Scrollbar + clam 主题，才能真正改滑块/轨道颜色（tk.Scrollbar 在 Windows 上无法改色）
         self._dark = _is_dark(bg)
-        sb_bg = '#2b2b2b' if self._dark else '#f0f0f0'
-        sb_trough = '#2b2b2b' if self._dark else '#e0e0e0'
-        sb_active = '#555555' if self._dark else '#c0c0c0'
-        self.vsb = tk.Scrollbar(self.frame, orient='vertical', command=self.canvas.yview,
-                                bg=sb_bg, troughcolor=sb_trough,
-                                activebackground=sb_active, bd=0, relief='flat',
-                                highlightthickness=0, width=14)
+        try:
+            from tkinter import ttk
+            _style = ttk.Style()
+            _style.theme_use('clam')
+            if self._dark:
+                _style.configure('VList.Vertical.TScrollbar',
+                                 background='#555555', troughcolor='#2b2b2b',
+                                 bordercolor='#2b2b2b', arrowcolor='#9ca3af',
+                                 lightcolor='#555555', darkcolor='#555555')
+            else:
+                _style.configure('VList.Vertical.TScrollbar',
+                                 background='#c0c0c0', troughcolor='#e0e0e0',
+                                 bordercolor='#e0e0e0', arrowcolor='#6b7280',
+                                 lightcolor='#c0c0c0', darkcolor='#c0c0c0')
+            self.vsb = ttk.Scrollbar(self.frame, orient='vertical',
+                                     command=self.canvas.yview,
+                                     style='VList.Vertical.TScrollbar')
+        except Exception:
+            self.vsb = tk.Scrollbar(self.frame, orient='vertical', command=self.canvas.yview)
         self.canvas.configure(yscrollcommand=self._on_scroll)
         self.canvas.pack(side='left', fill='both', expand=True)
         self.vsb.pack(side='right', fill='y', padx=(0, 2))
@@ -1599,14 +1611,14 @@ class App:
         _hc = self._row_colors()
         _head_bg = '#d1d5db' if self.theme == 'light' else '#404040'
         head_inner = tk.Frame(head, bg=_head_bg)
-        head_inner.pack(fill='both', padx=(8, 2))
+        head_inner.pack(fill='both', expand=True, padx=(8, 2))
         _hf = ("Microsoft YaHei UI", 10, "bold")
-        # 与行结构对齐：勾选占位 + 相同列宽/间距
+        # 与行结构对齐：勾选占位 + 相同列宽/间距（垂直居中：上下留白相等）
         tk.Frame(head_inner, width=18, height=18, bg=_head_bg).pack(side='left', padx=(6, 2))
         for text, w, anch, pad in [("壁纸名称", 54, 'w', (4, 2)), ("wallpaper内的分组", 16, 'center', 2),
                                    ("ID", 14, 'center', 2), ("图片数", 7, 'center', 2), ("来源", 10, 'center', 2)]:
             tk.Label(head_inner, text=text, font=_hf, fg=_hc['fg'], bg=_head_bg,
-                     width=w, anchor=anch).pack(side='left', padx=pad)
+                     width=w, anchor=anch).pack(side='left', padx=pad, anchor='center')
 
         # 虚拟滚动列表：只创建可见行，滚动时复用（大数据不卡）
         _lc = self._row_colors()
@@ -1804,10 +1816,18 @@ class App:
                 self.vlist.inner.configure(bg=c['bg'])
                 # 同步滚动条配色（深色主题用灰滑块，避免白色滑块）
                 dark = _is_dark(c['bg'])
-                self.vlist.vsb.configure(
-                    bg='#2b2b2b' if dark else '#f0f0f0',
-                    troughcolor='#2b2b2b' if dark else '#e0e0e0',
-                    activebackground='#555555' if dark else '#c0c0c0')
+                from tkinter import ttk
+                _style = ttk.Style()
+                if dark:
+                    _style.configure('VList.Vertical.TScrollbar',
+                                     background='#555555', troughcolor='#2b2b2b',
+                                     bordercolor='#2b2b2b', arrowcolor='#9ca3af',
+                                     lightcolor='#555555', darkcolor='#555555')
+                else:
+                    _style.configure('VList.Vertical.TScrollbar',
+                                     background='#c0c0c0', troughcolor='#e0e0e0',
+                                     bordercolor='#e0e0e0', arrowcolor='#6b7280',
+                                     lightcolor='#c0c0c0', darkcolor='#c0c0c0')
                 self.vlist._dark = dark
             except Exception:
                 pass
@@ -2683,7 +2703,7 @@ class TrayController:
 
 
 # ==================== Windows 右键菜单（注册表）====================
-# 组件文件位于 exe 同目录的「右键菜单组件」子目录；源码模式取脚本同目录。
+# 组件文件位于 exe 同目录的 ContextMenu 子目录；源码模式取脚本同目录。
 MENU_COMPONENT_PKG = 'Muxiaoyuu.FileOrganizerContextMenu'
 
 
@@ -2693,9 +2713,13 @@ def _menu_component_dir():
         base = os.path.dirname(sys.executable)
     else:
         base = os.path.dirname(os.path.abspath(__file__))
-    d = os.path.join(base, '右键菜单组件')
+    d = os.path.join(base, 'ContextMenu')
     if os.path.isdir(d):
         return d
+    # 兼容旧版中文目录名
+    old = os.path.join(base, '右键菜单组件')
+    if os.path.isdir(old):
+        return old
     # 源码开发目录
     alt = os.path.join(base, 'contextmenu_component')
     return alt if os.path.isdir(alt) else d

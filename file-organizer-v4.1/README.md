@@ -15,10 +15,10 @@ file-organizer-v4.1/
 ├── frontend/                     # GUI 界面源码（Python）
 │   ├── wallpaper_organizer_gui.py
 │   └── app_icon.ico
-├── FileOrganizer_v4.1.exe        # 主程序（绿色版，双击即用）
+├── 壁纸整理工具.exe              # 主程序（绿色版，双击即用）
 ├── FileOrganizer_v4.1_Setup.exe  # 安装包（Inno Setup 向导）
 ├── FileOrganizer_v4.1_Portable.zip  # 绿色版压缩包
-├── 右键菜单组件/                 # Win11 一级菜单组件（可选安装）
+├── ContextMenu/                  # Win11 一级菜单组件（可选安装）
 └── README.md
 ```
 
