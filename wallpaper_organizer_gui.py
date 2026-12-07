@@ -41,15 +41,56 @@ except ImportError:
     _Image = None
 
 # 版本号：大改升主版本(1.0→2.0)，小改升次版本(2.1→2.2)
-VERSION_MAJOR = 4
-VERSION_MINOR = 1
+VERSION_MAJOR = 5
+VERSION_MINOR = 0
 VERSION = f"{VERSION_MAJOR}.{VERSION_MINOR}"
-APP_TITLE = f"壁纸整理工具（wallpaper）  v{VERSION}"
+APP_NAME = "文件资料助手（wallpaper）"
+APP_TITLE = f"{APP_NAME}  v{VERSION}"
 IMG_EXT = {'.jpg', '.jpeg', '.png', '.bmp', '.gif', '.webp', '.tif', '.tiff'}
+
+# v5.0 文件类型分组（融合/去重支持所有常见文件，不只是图片）
+FILE_TYPES = {
+    '图片': {'.jpg', '.jpeg', '.png', '.bmp', '.webp', '.tif', '.tiff', '.svg', '.ico'},
+    '动图': {'.gif', '.apng', '.webp'},
+    '视频': {'.mp4', '.mkv', '.avi', '.mov', '.wmv', '.flv', '.webm', '.m4v', '.ts', '.mpg', '.mpeg'},
+    '音乐': {'.mp3', '.wav', '.flac', '.aac', '.ogg', '.m4a', '.wma', '.opus'},
+    '文档': {'.doc', '.docx', '.pdf', '.txt', '.md', '.rtf', '.odt'},
+    '表格': {'.xls', '.xlsx', '.csv', '.ods'},
+    '演示': {'.ppt', '.pptx', '.odp'},
+    '代码': {'.py', '.js', '.ts', '.java', '.c', '.cpp', '.h', '.cs', '.go', '.rs', '.php',
+             '.html', '.css', '.json', '.xml', '.yaml', '.yml', '.sh', '.bat', '.sql'},
+    '压缩包': {'.zip', '.rar', '.7z', '.tar', '.gz'},
+}
+DEFAULT_ENABLED_TYPES = list(FILE_TYPES.keys())
+LARGE_FILE_THRESHOLD = 10 * 1024 ** 3   # 10GB 以上用采样去重
 BAD_CHARS = re.compile(r'[\\/:*?"<>|]')
 MAGIC_PREFIX = b"PKGV00"
 
 DEFAULT_WALLPAPER_DIR = r"D:\steam\steamapps\workshop\content\431960"
+
+# v5.0 中英文界面文本（主要控件）
+TEXTS = {
+    'zh': {
+        'tab_before': '整理前', 'tab_after': '整理后', 'tab_pkg': 'pkg提取', 'tab_log': '日志',
+        'settings': '设置', 'theme': '主题', 'refresh': '刷新列表', 'select_all': '全选',
+        'select_none': '全不选', 'open_dir': '打开目录', 'search': '搜索', 'rename': '重命名',
+        'batch_rename': '批量改名', 'fuse': '融合选中', 'renumber': '序号重排',
+        'start': '开始整理', 'preview': '仅预览', 'keep_bg': '关闭窗口后保持后台运行（托盘）',
+        'language': '界面语言', 'file_types': '融合/去重支持的文件类型',
+        'context_menu': '右键菜单', 'tray_show': '显示窗口', 'tray_quit': '退出程序',
+        'settings_title': '设置', 'save': '保存', 'cancel': '取消',
+    },
+    'en': {
+        'tab_before': 'Before', 'tab_after': 'Organized', 'tab_pkg': 'pkg Extract', 'tab_log': 'Log',
+        'settings': 'Settings', 'theme': 'Theme', 'refresh': 'Refresh', 'select_all': 'Select All',
+        'select_none': 'Deselect All', 'open_dir': 'Open Folder', 'search': 'Search', 'rename': 'Rename',
+        'batch_rename': 'Batch Rename', 'fuse': 'Merge Selected', 'renumber': 'Renumber',
+        'start': 'Start Organizing', 'preview': 'Preview Only', 'keep_bg': 'Keep running in background (tray)',
+        'language': 'Language', 'file_types': 'File types for merge/dedup',
+        'context_menu': 'Context Menu', 'tray_show': 'Show Window', 'tray_quit': 'Exit',
+        'settings_title': 'Settings', 'save': 'Save', 'cancel': 'Cancel',
+    },
+}
 DEFAULT_DEST_DIR = r"D:\ye\good"
 DEFAULT_WE_CONFIG = r"D:\steam\steamapps\common\wallpaper_engine\config.json"
 LOG_NAME = "wallpaper_move_log.txt"
@@ -150,7 +191,7 @@ def norm_drive(path):
 
 
 def load_settings():
-    """读缓存的路径设置。"""
+    """读缓存的路径设置 + v5.0 偏好设置。"""
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), SETTINGS_NAME)
     if os.path.isfile(path):
         try:
@@ -165,12 +206,36 @@ def load_settings():
     return {}
 
 
-def save_settings(wall_dir, config_path, dest_dir):
+def save_settings(wall_dir, config_path, dest_dir, prefs=None):
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), SETTINGS_NAME)
+    try:
+        data = {'wall_dir': wall_dir, 'config_path': config_path, 'dest_dir': dest_dir}
+        if prefs:
+            data.update(prefs)
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
+
+def load_prefs():
+    """读 v5.0 偏好：后台驻留/语言/启用的文件类型。"""
+    data = load_settings()
+    return {
+        'keep_background': bool(data.get('keep_background', True)),
+        'language': data.get('language', 'zh'),
+        'enabled_types': data.get('enabled_types', DEFAULT_ENABLED_TYPES),
+    }
+
+
+def save_prefs(prefs):
+    """保存 v5.0 偏好（保留路径设置）。"""
+    data = load_settings()
+    data.update(prefs)
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), SETTINGS_NAME)
     try:
         with open(path, 'w', encoding='utf-8') as f:
-            json.dump({'wall_dir': wall_dir, 'config_path': config_path, 'dest_dir': dest_dir},
-                      f, ensure_ascii=False, indent=2)
+            json.dump(data, f, ensure_ascii=False, indent=2)
     except Exception:
         pass
 
@@ -740,6 +805,56 @@ def list_images(folder):
     return out
 
 
+def list_files(folder, enabled_types=None):
+    """v5.0：列出文件夹内所有指定类型的文件（含子目录），按名称排序。
+    enabled_types=None 表示全部类型；否则只列启用的分组。"""
+    if enabled_types is None:
+        allowed = set().union(*FILE_TYPES.values())
+    else:
+        allowed = set()
+        for g in enabled_types:
+            allowed |= FILE_TYPES.get(g, set())
+    out = []
+    for root, _, files in os.walk(folder):
+        for f in files:
+            if os.path.splitext(f)[1].lower() in allowed:
+                out.append(os.path.join(root, f))
+    out.sort(key=lambda p: os.path.basename(p))
+    return out
+
+
+def file_fingerprint(path, fast=False):
+    """v5.0 文件指纹：
+    - 普通文件（<10G）：全文件 MD5（精确）
+    - 大文件（>=10G）或 fast=True：文件大小 + 开头1MB + 中段1MB + 末尾1MB 组合哈希（采样，避免读10G）
+    返回 (hash_hex, is_sampled)。
+    """
+    h = hashlib.md5()
+    try:
+        size = os.path.getsize(path)
+        h.update(str(size).encode('ascii'))
+        sampled = fast or size >= LARGE_FILE_THRESHOLD
+        with open(path, 'rb') as f:
+            if sampled:
+                chunk = 1024 * 1024
+                # 开头
+                h.update(f.read(chunk))
+                # 中段
+                if size > chunk * 3:
+                    f.seek(size // 2)
+                    h.update(f.read(chunk))
+                # 末尾
+                if size > chunk * 2:
+                    f.seek(max(0, size - chunk))
+                    h.update(f.read(chunk))
+            else:
+                for block in iter(lambda: f.read(1 << 20), b''):
+                    h.update(block)
+        return h.hexdigest(), sampled
+    except Exception:
+        return None, False
+
+
 def natural_key(s):
     """自然排序回退（非 Windows）：数字按数值，文本不区分大小写。"""
     return [(0, int(t), '') if t.isdigit() else (1, 0, t.lower()) for t in re.split(r'(\d+)', s)]
@@ -808,18 +923,19 @@ def base_folder_name(name):
     return re.sub(r'-\d+P$', '', name, flags=re.I).strip() or name
 
 
-def unique_images(folders):
-    """汇总多个文件夹的图片并按内容去重。返回 (所有文件, 去重后文件, 文件夹路径列表)。"""
+def unique_images(folders, enabled_types=None):
+    """v5.0：汇总多个文件夹的文件并按内容去重（支持所有常见文件类型 + 大文件采样）。
+    返回 (所有文件, 去重后文件, 文件夹路径列表)。"""
     all_files = []
     folder_paths = []
     for f in folders:
         p = f['path'] if isinstance(f, dict) else f
         folder_paths.append(p)
-        all_files.extend(list_images(p))
+        all_files.extend(list_files(p, enabled_types))
     seen = {}
     unique = []
     for p in all_files:
-        h = file_md5(p)
+        h, _ = file_fingerprint(p)
         if h and h in seen:
             continue
         if h:
@@ -862,8 +978,9 @@ def fuse_folders(folders, dest, base_name, progress=None, delete_original=False,
             else:
                 used_names[fname.lower()] = 1
         dst = os.path.join(out, fname)
+        # 流式复制，避免 10G+ 大文件一次读进内存
         with open(src, 'rb') as fs, open(dst, 'wb') as fd:
-            fd.write(fs.read())
+            shutil.copyfileobj(fs, fd, length=4 * 1024 * 1024)
         if progress:
             progress(i, len(unique))
     # 融合后删除原文件夹（可选，默认勾选）
@@ -882,10 +999,10 @@ def fuse_folders(folders, dest, base_name, progress=None, delete_original=False,
     return out, total, len(unique), total - len(unique), deleted
 
 
-def renumber_folder(folder, progress=None):
-    """单个文件夹图片重排为 001.jpg, 002.jpg…（最多 999）。返回 (目录, 张数)。
+def renumber_folder(folder, progress=None, enabled_types=None):
+    """v5.0：单个文件夹文件重排为 001.ext, 002.ext…（最多 999，保留原扩展名）。
     处理文件名冲突：先全部改成 .__tmp__ 临时名，再统一编号。"""
-    files = list_images(folder)
+    files = list_files(folder, enabled_types)
     for i, p in enumerate(files, 1):
         tmp = p + '.__tmp__'
         os.replace(p, tmp)
@@ -1019,6 +1136,8 @@ class VirtualList:
 class App:
     def __init__(self, root):
         self.root = root
+        self.prefs = load_prefs()          # v5.0 偏好
+        self.lang = self.prefs.get('language', 'zh')
         self.root.title(APP_TITLE)
         self.root.geometry("1180x680")
         self.root.minsize(1000, 640)   # 最小高度保证底部栏完整可见
@@ -1068,9 +1187,16 @@ class App:
         # 启动后自动扫描一次，打开即可看到壁纸列表
         self.root.after(300, self._scan)
 
+    def t(self, key):
+        """取当前语言的界面文本。"""
+        return TEXTS.get(self.lang, TEXTS['zh']).get(key, key)
+
     # ---------- 后台驻留 / 托盘 ----------
     def _hide_to_tray(self):
-        """点关闭按钮：隐藏窗口，程序继续在后台（托盘）运行。"""
+        """点关闭按钮：按设置决定隐藏到托盘还是直接退出。"""
+        if not self.prefs.get('keep_background', True):
+            self._real_quit()
+            return
         if self.tray is None:
             try:
                 self.tray = TrayController(self)
@@ -1135,6 +1261,75 @@ class App:
         ctk.CTkButton(win, text="关闭", width=80, height=30,
                       command=win.destroy).pack(side='bottom', pady=16)
 
+    def _open_settings(self):
+        """v5.0 设置面板：后台驻留 / 中英文 / 融合支持的文件类型。"""
+        win = ctk.CTkToplevel(self.root)
+        win.title(self.t('settings_title'))
+        win.geometry("560x560")
+        win.resizable(False, False)
+        win.transient(self.root)
+        win.update_idletasks()
+        x = self.root.winfo_x() + (self.root.winfo_width() - 560) // 2
+        y = self.root.winfo_y() + (self.root.winfo_height() - 560) // 2
+        win.geometry(f"+{max(x,0)}+{max(y,0)}")
+
+        ctk.CTkLabel(win, text=self.t('settings_title'),
+                     font=ctk.CTkFont(size=17, weight="bold")).pack(anchor='w', padx=24, pady=(18, 12))
+
+        # 1. 后台驻留
+        v_bg = tk.BooleanVar(value=self.prefs.get('keep_background', True))
+        ctk.CTkCheckBox(win, text=self.t('keep_bg'), variable=v_bg,
+                        font=ctk.CTkFont(size=12), checkbox_width=18, checkbox_height=18
+                        ).pack(anchor='w', padx=24, pady=4)
+
+        # 2. 语言切换
+        row = ctk.CTkFrame(win, fg_color="transparent")
+        row.pack(fill='x', padx=24, pady=(14, 4))
+        ctk.CTkLabel(row, text=self.t('language') + "：",
+                     font=ctk.CTkFont(size=12)).pack(side='left')
+        v_lang = tk.StringVar(value='中文' if self.lang == 'zh' else 'English')
+        ctk.CTkComboBox(row, values=['中文', 'English'], variable=v_lang,
+                        width=140, height=28).pack(side='left', padx=6)
+        ctk.CTkLabel(win, text="（切换语言后需重启软件生效）",
+                     font=ctk.CTkFont(size=11), text_color=("gray50", "gray60")
+                     ).pack(anchor='w', padx=24, pady=(0, 6))
+
+        # 3. 文件类型勾选
+        ctk.CTkLabel(win, text=self.t('file_types') + "：",
+                     font=ctk.CTkFont(size=12, weight="bold")).pack(anchor='w', padx=24, pady=(12, 6))
+        types_frame = ctk.CTkScrollableFrame(win, height=200, corner_radius=8)
+        types_frame.pack(fill='both', expand=True, padx=24)
+        v_types = {}
+        enabled = set(self.prefs.get('enabled_types', DEFAULT_ENABLED_TYPES))
+        cols = 3
+        for i, g in enumerate(FILE_TYPES.keys()):
+            var = tk.BooleanVar(value=g in enabled)
+            v_types[g] = var
+            cb = ctk.CTkCheckBox(types_frame, text=f"{g} ({len(FILE_TYPES[g])}种)",
+                                 variable=var, font=ctk.CTkFont(size=11),
+                                 checkbox_width=16, checkbox_height=16, width=150)
+            cb.grid(row=i // cols, column=i % cols, padx=6, pady=5, sticky='w')
+
+        def do_save():
+            self.prefs['keep_background'] = v_bg.get()
+            self.prefs['language'] = 'zh' if v_lang.get() == '中文' else 'en'
+            self.prefs['enabled_types'] = [g for g, v in v_types.items() if v.get()]
+            save_prefs(self.prefs)
+            self.lang = self.prefs['language']
+            win.destroy()
+            try:
+                import tkinter.messagebox as mb
+                mb.showinfo(self.t('settings_title'), "设置已保存 / Settings saved", parent=self.root)
+            except Exception:
+                pass
+
+        bf = ctk.CTkFrame(win, fg_color="transparent")
+        bf.pack(fill='x', padx=24, pady=(14, 0))
+        ctk.CTkButton(bf, text=self.t('save'), width=120, height=34,
+                      command=do_save).pack(side='left', padx=(0, 10))
+        ctk.CTkButton(bf, text=self.t('cancel'), width=100, height=34,
+                      fg_color="transparent", command=win.destroy).pack(side='left')
+
     # ---------- UI 构建 ----------
     def _build_ui(self):
         ctk.set_appearance_mode("dark")
@@ -1167,6 +1362,10 @@ class App:
                               command=lambda n=name: self._switch_tab(n))
             b.pack(side='left', padx=2)
             self.tab_buttons[name] = b
+        # v5.0 设置按钮（位于主题按钮右边：side=right 先pack的更靠右）
+        ctk.CTkButton(header, text=self.t('settings'), width=72, height=28,
+                      font=ctk.CTkFont(size=12), command=self._open_settings
+                      ).pack(side='right', padx=6)
         ctk.CTkButton(header, text="右键菜单", width=86, height=28,
                       font=ctk.CTkFont(size=12), command=self._context_menu_settings
                       ).pack(side='right', padx=6)
@@ -1768,7 +1967,7 @@ class App:
         # 先去重算出实际张数，用于默认名里的数字P（同时缓存结果避免重复哈希）
         self.status_var.set("正在统计去重张数…")
         _, stat_upd, stat_close = self._progress_win("统计中", 1, "正在按内容去重统计…")
-        prepared = unique_images(sel)
+        prepared = unique_images(sel, self.prefs.get('enabled_types', DEFAULT_ENABLED_TYPES))
         stat_upd(1, "统计完成")
         stat_close()
         all_files, unique, _ = prepared
@@ -1823,7 +2022,8 @@ class App:
                 def prog(i, n):
                     self.root.after(0, lambda i=i, n=n: (upd(i, "正在重排编号"),
                                                          self.status_var.set(f"重排中 {i}/{n}")))
-                _, n = renumber_folder(it['path'], prog)
+                _, n = renumber_folder(it['path'], prog,
+                                       self.prefs.get('enabled_types', DEFAULT_ENABLED_TYPES))
                 def done():
                     upd(it['count'] + 1, "已完成")
                     close()
@@ -2292,8 +2492,8 @@ class TrayController:
             import pystray
             from pystray import MenuItem
             menu = pystray.Menu(
-                MenuItem('显示窗口', lambda icon, item: self.show(), default=True),
-                MenuItem('退出程序', lambda icon, item: self.quit()),
+                MenuItem(self.app.t('tray_show'), lambda icon, item: self.show(), default=True),
+                MenuItem(self.app.t('tray_quit'), lambda icon, item: self.quit()),
             )
             self.icon = pystray.Icon('wallpaper_organizer', _make_tray_image(),
                                      '壁纸整理工具', menu)
@@ -2337,38 +2537,53 @@ def _exe_path():
 
 
 def _dir_shell_key():
-    r"""HKCU\Software\Classes\Directory\shell（无需管理员权限，多选文件夹传参）。"""
+    r"""HKCU\Software\Classes\Directory\shell（64位视图，无需管理员权限）。"""
     import winreg
     return winreg.OpenKey(winreg.HKEY_CURRENT_USER,
-                          r'Software\Classes\Directory\shell', 0, winreg.KEY_WRITE)
+                          r'Software\Classes\Directory\shell', 0,
+                          winreg.KEY_WRITE | winreg.KEY_WOW64_64KEY)
+
+
+def _refresh_explorer():
+    """通知 Explorer 刷新文件关联缓存（注册菜单后立即生效）。"""
+    try:
+        import ctypes
+        SHCNE_ASSOCCHANGED = 0x08000000
+        SHCNF_IDLIST = 0
+        ctypes.windll.shell32.SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None)
+    except Exception:
+        pass
 
 
 def install_context_menu():
-    """注册右键菜单：选中2个及以上文件夹时显示融合/批量改名。返回 (ok, msg)。"""
+    """注册右键菜单：选中文件夹时显示融合/批量改名。返回 (ok, msg)。"""
     if os.name != 'nt':
         return False, '仅支持 Windows'
     try:
         import winreg
         exe = _exe_path()
         root = _dir_shell_key()
-        # 融合
         for key_name, label, flag in [
-            (MENU_KEY_FUSE, '融合文件夹（壁纸整理工具）', '--fuse'),
-            (MENU_KEY_RENAME, '批量重命名（壁纸整理工具）', '--rename'),
+            (MENU_KEY_FUSE, '融合文件夹（文件资料助手）', '--fuse'),
+            (MENU_KEY_RENAME, '批量重命名（文件资料助手）', '--rename'),
         ]:
             k = winreg.CreateKey(root, key_name)
             winreg.SetValueEx(k, '', 0, winreg.REG_SZ, label)
-            winreg.SetValueEx(k, 'Icon', 0, winreg.REG_SZ,
-                              sys.executable if getattr(sys, 'frozen', False) else '')
-            # MultiSelectModel=Player：多选时把每个路径都传给命令
+            icon = sys.executable if getattr(sys, 'frozen', False) else ''
+            if icon:
+                winreg.SetValueEx(k, 'Icon', 0, winreg.REG_SZ, icon)
+            # MultiSelectModel=Player：单选/多选都显示，并把每个路径传给命令
             winreg.SetValueEx(k, 'MultiSelectModel', 0, winreg.REG_SZ, 'Player')
+            # 不设 Extended：确保在普通右键菜单显示（不是只在 Shift+右键）
+            winreg.SetValueEx(k, 'NoWorkingDirectory', 0, winreg.REG_SZ, '')
             ck = winreg.CreateKey(k, 'command')
-            # %* 展开所有选中的文件夹路径（每个自动加引号）
             winreg.SetValueEx(ck, '', 0, winreg.REG_SZ, f'{exe} {flag} %*')
             winreg.CloseKey(ck)
             winreg.CloseKey(k)
         winreg.CloseKey(root)
-        return True, '右键菜单已注册：选中文件夹右键即可看到「融合文件夹」「批量重命名」'
+        _refresh_explorer()
+        return True, ('右键菜单已注册：选中文件夹右键即可看到「融合文件夹」「批量重命名」。\n'
+                      'Windows 11 若未直接显示，请点击菜单底部的「显示更多选项」。')
     except Exception as e:
         return False, f'注册失败：{e}'
 
@@ -2390,6 +2605,7 @@ def uninstall_context_menu():
             except FileNotFoundError:
                 pass
         winreg.CloseKey(root)
+        _refresh_explorer()
         return True, '右键菜单已卸载'
     except Exception as e:
         return False, f'卸载失败：{e}'
@@ -2423,7 +2639,9 @@ def run_cli_fuse(paths):
     dest = os.path.dirname(os.path.abspath(folders[0]))
     items = [{'name': os.path.basename(p), 'path': p} for p in folders]
     try:
-        prepared = unique_images(items)
+        prefs = load_prefs()
+        enabled = prefs.get('enabled_types', DEFAULT_ENABLED_TYPES)
+        prepared = unique_images(items, enabled)
         all_files, unique, _ = prepared
         base = os.path.basename(folders[0])
         out, orig, uniq, dup, deleted = fuse_folders(
@@ -2431,8 +2649,8 @@ def run_cli_fuse(paths):
             do_rename=True, custom_name='', prepared=prepared)
         _cli_result('融合完成', [
             f'输出：{out}',
-            f'原始 {orig} 张 → 去重后 {uniq} 张（重复 {dup} 张）',
-            '图片已按顺序编号 001、002…',
+            f'原始 {orig} 个文件 → 去重后 {uniq} 个（重复 {dup} 个）',
+            '文件已按顺序编号 001、002…（保留原扩展名）',
             '（为安全起见，右键融合不删除原文件夹，请确认后手动删除）',
         ])
     except Exception as e:
