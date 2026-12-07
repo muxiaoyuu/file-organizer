@@ -1,0 +1,8 @@
+# 统一行尾符，避免 Windows autocrlf 导致 Python 文件全量 diff
+*.py text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.txt text eol=lf
+*.iss text eol=lf
+*.ps1 text eol=lf
+*.bat text eol=crlf
