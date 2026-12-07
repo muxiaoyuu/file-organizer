@@ -74,7 +74,8 @@ TEXTS = {
         'settings': '设置', 'theme': '主题', 'refresh': '刷新列表', 'select_all': '全选',
         'select_none': '全不选', 'open_dir': '打开目录', 'search': '搜索', 'rename': '重命名',
         'batch_rename': '批量改名', 'fuse': '融合选中', 'renumber': '序号重排',
-        'start': '开始整理', 'preview': '仅预览', 'keep_bg': '关闭窗口后直接退出（不驻留后台）',
+        'start': '开始整理', 'preview': '仅预览', 'keep_bg': '关闭窗口时驻留后台（显示系统托盘图标）',
+        'keep_bg_hint': '开启后点关闭按钮会最小化到托盘，程序继续后台运行；托盘右键可显示窗口或退出。',
         'language': '界面语言', 'file_types': '融合/去重支持的文件类型',
         'context_menu': '右键菜单', 'tray_show': '显示窗口', 'tray_quit': '退出程序',
         'settings_title': '设置', 'save': '保存', 'cancel': '取消',
@@ -98,7 +99,8 @@ TEXTS = {
         'settings': 'Settings', 'theme': 'Theme', 'refresh': 'Refresh', 'select_all': 'Select All',
         'select_none': 'Deselect All', 'open_dir': 'Open Folder', 'search': 'Search', 'rename': 'Rename',
         'batch_rename': 'Batch Rename', 'fuse': 'Merge Selected', 'renumber': 'Renumber',
-        'start': 'Start Organizing', 'preview': 'Preview Only', 'keep_bg': 'Exit directly on close (no background)',
+        'start': 'Start Organizing', 'preview': 'Preview Only', 'keep_bg': 'Keep running in background when closed (system tray icon)',
+        'keep_bg_hint': 'When enabled, closing the window minimizes to the system tray; right-click the tray icon to show or exit.',
         'language': 'Language', 'file_types': 'File types for merge/dedup',
         'context_menu': 'Context Menu', 'tray_show': 'Show Window', 'tray_quit': 'Exit',
         'settings_title': 'Settings', 'save': 'Save', 'cancel': 'Cancel',
@@ -123,6 +125,18 @@ DEFAULT_WE_CONFIG = r"D:\steam\steamapps\common\wallpaper_engine\config.json"
 LOG_NAME = "wallpaper_move_log.txt"
 SETTINGS_NAME = "wallpaper_organizer_settings.json"   # 自动识别结果缓存
 DONE_NAME = "wallpaper_done_records.json"             # 已整理记录
+
+
+def _data_dir():
+    """返回配置/日志等数据文件的存储目录（封闭环境：不污染系统目录）。
+
+    打包后（frozen）数据存 exe 同目录，源码模式存脚本同目录。
+    这样软件的配置、缓存、日志都留在软件自身目录，不写用户 AppData / 系统目录，
+    也不依赖系统环境变量或系统 Python。
+    """
+    if getattr(sys, 'frozen', False):
+        return os.path.dirname(os.path.abspath(sys.executable))
+    return os.path.dirname(os.path.abspath(__file__))
 
 # 列表列宽（表头与数据行共用，保证严格对齐）
 COL_SEL = 28
@@ -219,7 +233,7 @@ def norm_drive(path):
 
 def load_settings():
     """读缓存的路径设置 + v5.0 偏好设置。"""
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), SETTINGS_NAME)
+    path = os.path.join(_data_dir(), SETTINGS_NAME)
     if os.path.isfile(path):
         try:
             with open(path, 'r', encoding='utf-8') as f:
@@ -234,7 +248,7 @@ def load_settings():
 
 
 def save_settings(wall_dir, config_path, dest_dir, prefs=None):
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), SETTINGS_NAME)
+    path = os.path.join(_data_dir(), SETTINGS_NAME)
     try:
         data = {'wall_dir': wall_dir, 'config_path': config_path, 'dest_dir': dest_dir}
         if prefs:
@@ -260,7 +274,7 @@ def save_prefs(prefs):
     """保存 v5.0 偏好（保留路径设置）。"""
     data = load_settings()
     data.update(prefs)
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), SETTINGS_NAME)
+    path = os.path.join(_data_dir(), SETTINGS_NAME)
     try:
         with open(path, 'w', encoding='utf-8') as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
@@ -270,7 +284,7 @@ def save_prefs(prefs):
 
 def load_done_records():
     """读已整理记录：{id: 整理后的文件夹名}。"""
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), DONE_NAME)
+    path = os.path.join(_data_dir(), DONE_NAME)
     if os.path.isfile(path):
         try:
             with open(path, 'r', encoding='utf-8') as f:
@@ -281,7 +295,7 @@ def load_done_records():
 
 
 def save_done_records(records):
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), DONE_NAME)
+    path = os.path.join(_data_dir(), DONE_NAME)
     try:
         with open(path, 'w', encoding='utf-8') as f:
             json.dump(records, f, ensure_ascii=False, indent=2)
@@ -1012,6 +1026,18 @@ def renumber_folder(folder, progress=None, enabled_types=None):
 
 # ---------------- 虚拟滚动列表 ----------------
 
+def _is_dark(color):
+    """根据十六进制颜色判断是否为深色（用于给原生 tk 控件配主题色）。"""
+    try:
+        c = str(color).lstrip('#')
+        if len(c) == 6:
+            r, g, b = int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)
+            return (r * 299 + g * 587 + b * 114) / 1000 < 128
+    except Exception:
+        pass
+    return False
+
+
 class VirtualList:
     """tk.Canvas 虚拟滚动：只创建可见行 + 缓冲行，滚动时复用控件填新数据。
     factory() -> widgets；updater(item, widgets)；row_h 固定行高。"""
@@ -1025,10 +1051,18 @@ class VirtualList:
         self.frame = tk.Frame(parent, bg=bg)
         self.frame.pack(fill='both', expand=True, padx=6, pady=(2, 6))
         self.canvas = tk.Canvas(self.frame, bg=bg, highlightthickness=0, bd=0)
-        self.vsb = tk.Scrollbar(self.frame, orient='vertical', command=self.canvas.yview)
+        # 根据背景亮度判断主题，给原生 Scrollbar 配对应色，避免深色主题下出现白色滑块
+        self._dark = _is_dark(bg)
+        sb_bg = '#2b2b2b' if self._dark else '#f0f0f0'
+        sb_trough = '#2b2b2b' if self._dark else '#e0e0e0'
+        sb_active = '#555555' if self._dark else '#c0c0c0'
+        self.vsb = tk.Scrollbar(self.frame, orient='vertical', command=self.canvas.yview,
+                                bg=sb_bg, troughcolor=sb_trough,
+                                activebackground=sb_active, bd=0, relief='flat',
+                                highlightthickness=0, width=14)
         self.canvas.configure(yscrollcommand=self._on_scroll)
         self.canvas.pack(side='left', fill='both', expand=True)
-        self.vsb.pack(side='right', fill='y')
+        self.vsb.pack(side='right', fill='y', padx=(0, 2))
         self.inner = tk.Frame(self.canvas, bg=bg)
         self.inner_id = self.canvas.create_window((0, 0), window=self.inner, anchor='nw')
         self.items = []
@@ -1167,13 +1201,20 @@ class App:
             pass
 
         self._build_ui()
-        # 点X直接彻底退出
-        self.root.protocol("WM_DELETE_WINDOW", self._real_quit)
+        # 关闭窗口：开启"驻留后台"则隐藏到托盘，否则直接退出
+        self.tray = None
+        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         # 启动后自动扫描一次，打开即可看到壁纸列表
         self.root.after(300, self._scan)
         # 启动后自动注册右键菜单（关闭软件时卸载）
         if self.prefs.get('context_menu', True):
             self.root.after(600, self._auto_register_menu)
+        # 若开启后台驻留，启动时初始化系统托盘
+        if self.prefs.get('keep_background', False):
+            try:
+                self.tray = TrayController(self)
+            except Exception as e:
+                self._log(f"托盘初始化失败：{e}")
 
     def _auto_register_menu(self):
         """启动后：写入 exe 路径供 Win11 新菜单组件调用 + 静默注册传统右键菜单。"""
@@ -1198,8 +1239,37 @@ class App:
         """取当前语言的界面文本。"""
         return TEXTS.get(self.lang, TEXTS['zh']).get(key, key)
 
+    # ---------- 后台驻留 / 托盘 ----------
+    def _on_close(self):
+        """点X：驻留后台则隐藏到托盘，否则彻底退出。"""
+        if self.prefs.get('keep_background', False) and self.tray is not None:
+            self._hide_to_tray()
+        else:
+            self._real_quit()
+
+    def _hide_to_tray(self):
+        """隐藏窗口到托盘（程序继续后台运行）。"""
+        try:
+            self.root.withdraw()
+        except Exception:
+            pass
+
+    def _restore_window(self):
+        """托盘「显示窗口」：恢复并显示主窗口。"""
+        try:
+            self.root.deiconify()
+            self.root.lift()
+            self.root.focus_force()
+        except Exception:
+            pass
+
     def _real_quit(self):
-        """退出：关闭主窗口。右键菜单为系统级固定注册，不随软件退出卸载。"""
+        """退出：停止托盘 → 关闭主窗口。右键菜单为系统级固定注册，不随软件退出卸载。"""
+        try:
+            if self.tray:
+                self.tray.stop()
+        except Exception:
+            pass
         try:
             self.root.destroy()
         except Exception:
@@ -1333,6 +1403,15 @@ class App:
                         font=ctk.CTkFont(size=12), checkbox_width=18, checkbox_height=18
                         ).pack(anchor='w', padx=24, pady=4)
 
+        # 2.5 后台驻留开关（默认关闭：点X直接退出）
+        v_bg = tk.BooleanVar(value=self.prefs.get('keep_background', False))
+        ctk.CTkCheckBox(win, text=self.t('keep_bg'), variable=v_bg,
+                        font=ctk.CTkFont(size=12), checkbox_width=18, checkbox_height=18
+                        ).pack(anchor='w', padx=24, pady=4)
+        ctk.CTkLabel(win, text=self.t('keep_bg_hint'),
+                     font=ctk.CTkFont(size=11), text_color=("gray50", "gray60")
+                     ).pack(anchor='w', padx=24, pady=(0, 6))
+
         # 3. 语言切换
         row = ctk.CTkFrame(win, fg_color="transparent")
         row.pack(fill='x', padx=24, pady=(14, 4))
@@ -1363,11 +1442,26 @@ class App:
 
         def do_save():
             old_ctx = self.prefs.get('context_menu', True)
+            old_bg = self.prefs.get('keep_background', False)
             self.prefs['language'] = 'zh' if v_lang.get() == '中文' else 'en'
             self.prefs['enabled_types'] = [g for g, v in v_types.items() if v.get()]
             self.prefs['context_menu'] = v_ctx.get()
+            self.prefs['keep_background'] = v_bg.get()
             save_prefs(self.prefs)
             self.lang = self.prefs['language']
+            # 后台驻留开关变化 → 启动/停止托盘
+            if self.prefs['keep_background'] and not old_bg:
+                try:
+                    self.tray = TrayController(self)
+                except Exception as e:
+                    self._log(f"托盘初始化失败：{e}")
+            elif not self.prefs['keep_background'] and old_bg:
+                try:
+                    if self.tray:
+                        self.tray.stop()
+                except Exception:
+                    pass
+                self.tray = None
             # 右键菜单开关变化 → 立即注册/卸载
             ctx_msg = ''
             if self.prefs['context_menu'] != old_ctx or self.prefs['context_menu']:
@@ -1708,6 +1802,13 @@ class App:
             try:
                 self.vlist.canvas.configure(bg=c['bg'])
                 self.vlist.inner.configure(bg=c['bg'])
+                # 同步滚动条配色（深色主题用灰滑块，避免白色滑块）
+                dark = _is_dark(c['bg'])
+                self.vlist.vsb.configure(
+                    bg='#2b2b2b' if dark else '#f0f0f0',
+                    troughcolor='#2b2b2b' if dark else '#e0e0e0',
+                    activebackground='#555555' if dark else '#c0c0c0')
+                self.vlist._dark = dark
             except Exception:
                 pass
 
@@ -2121,7 +2222,7 @@ class App:
             messagebox.showwarning("提示", "目标文件夹不存在：\n" + d)
 
     def _open_log(self):
-        p = os.path.join(os.path.dirname(os.path.abspath(__file__)), LOG_NAME)
+        p = os.path.join(_data_dir(), LOG_NAME)
         if os.path.isfile(p):
             os.startfile(p)
         else:
@@ -2493,7 +2594,7 @@ class App:
 
         lines += ["", f"结果: 成功 {ok}，失败 {fail}", ""]
         try:
-            lp = os.path.join(os.path.dirname(os.path.abspath(__file__)), LOG_NAME)
+            lp = os.path.join(_data_dir(), LOG_NAME)
             with open(lp, 'w', encoding='utf-8-sig') as f:
                 f.write('\n'.join(lines))
         except Exception:
@@ -2518,6 +2619,67 @@ def resource_path(rel):
     """兼容 PyInstaller 打包后资源路径。"""
     base = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
     return os.path.join(base, rel)
+
+
+# ==================== 系统托盘 / 后台驻留 ====================
+
+def _make_tray_image():
+    """生成托盘图标（优先用自带 app_icon.ico，回退画一个简单图标）。"""
+    from PIL import Image, ImageDraw
+    ico = resource_path('app_icon.ico')
+    if os.path.isfile(ico):
+        try:
+            return Image.open(ico)
+        except Exception:
+            pass
+    img = Image.new('RGB', (64, 64), '#3a7ebf')
+    d = ImageDraw.Draw(img)
+    d.rectangle([14, 18, 50, 46], fill='#ffffff')
+    d.rectangle([18, 22, 46, 42], fill='#3a7ebf')
+    return img
+
+
+class TrayController:
+    """系统托盘控制器：点X隐藏窗口，托盘菜单显示/退出。"""
+
+    def __init__(self, app):
+        self.app = app
+        self.icon = None
+        self._build()
+
+    def _build(self):
+        try:
+            import pystray
+            from pystray import MenuItem
+            menu = pystray.Menu(
+                MenuItem(self.app.t('tray_show'), lambda icon, item: self.show(), default=True),
+                MenuItem(self.app.t('tray_quit'), lambda icon, item: self.quit()),
+            )
+            self.icon = pystray.Icon('file_organizer', _make_tray_image(),
+                                     APP_NAME, menu)
+            import threading
+            threading.Thread(target=self.icon.run, daemon=True).start()
+        except Exception as e:
+            self.app._log(f"托盘启动失败：{e}")
+
+    def show(self):
+        try:
+            self.app.root.after(0, self.app._restore_window)
+        except Exception:
+            pass
+
+    def quit(self):
+        try:
+            self.app.root.after(0, self.app._real_quit)
+        except Exception:
+            pass
+
+    def stop(self):
+        try:
+            if self.icon:
+                self.icon.stop()
+        except Exception:
+            pass
 
 
 # ==================== Windows 右键菜单（注册表）====================
